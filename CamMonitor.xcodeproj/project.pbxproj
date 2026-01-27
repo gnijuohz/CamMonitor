@@ -1,0 +1,405 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		09DBF123F88F2667E3BDC8AC /* CamMonitorApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D27660B5D2BC2CE288AFD9B /* CamMonitorApp.swift */; };
+		0A14CC3399FFCE64B3B24882 /* HistogramOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = F094D0534AE48735F614B795 /* HistogramOverlay.swift */; };
+		18F01552F5222421E2B9CDFC /* ToolbarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9538D71D37C014408D70D9D /* ToolbarView.swift */; };
+		2A8BA08CE403D3C04F4E3FE6 /* CameraPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7560E3541DB57BC2597C7000 /* CameraPreviewView.swift */; };
+		2F82D36BFD5D3B5BFF321B79 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AFC98D065BAA8AD954417A7 /* ContentView.swift */; };
+		37B3A4A08B06C091DA6BB846 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BBE7C6258745F941C49B48C /* SettingsView.swift */; };
+		7C03FD37F2CB39710BE144F9 /* CameraManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C5098E4FDCB89EB40010CC9 /* CameraManager.swift */; };
+		8B9C292D849DD1BF59D1D8C4 /* FramingGuideOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC5AD51C39FCC198FEB5466B /* FramingGuideOverlay.swift */; };
+		D27CAB9DFDB6C18C81D522D8 /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 1482CEECF7BEB6F76744D913 /* Shaders.metal */; };
+		E55D3761EFA3AEEA6002907F /* MetalRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5135017A94BD317C253BB406 /* MetalRenderer.swift */; };
+		EC78516A4657174A3DB235DE /* LoupeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 733623788AA0EBCDF8C18833 /* LoupeView.swift */; };
+		F02FC487F786B636DA0E4828 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ECFEC3C7FCF56FECBF9AFBA4 /* Assets.xcassets */; };
+		FBEB5E9706B84F23AB1D4D51 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7E2DB6784918E749528DE14 /* AppSettings.swift */; };
+		FFE5680CD7DCE9142620BACB /* HistogramCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0690D27DDB8A46DEB3798A86 /* HistogramCalculator.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0690D27DDB8A46DEB3798A86 /* HistogramCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistogramCalculator.swift; sourceTree = "<group>"; };
+		0D27660B5D2BC2CE288AFD9B /* CamMonitorApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CamMonitorApp.swift; sourceTree = "<group>"; };
+		1482CEECF7BEB6F76744D913 /* Shaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Shaders.metal; sourceTree = "<group>"; };
+		22C6175763934DC24F272B95 /* CamMonitor.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CamMonitor.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2BBE7C6258745F941C49B48C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		4C5098E4FDCB89EB40010CC9 /* CameraManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraManager.swift; sourceTree = "<group>"; };
+		5135017A94BD317C253BB406 /* MetalRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalRenderer.swift; sourceTree = "<group>"; };
+		733623788AA0EBCDF8C18833 /* LoupeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoupeView.swift; sourceTree = "<group>"; };
+		7560E3541DB57BC2597C7000 /* CameraPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreviewView.swift; sourceTree = "<group>"; };
+		7AFC98D065BAA8AD954417A7 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		B47DFB19FF91348842EB5D1A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		CC5AD51C39FCC198FEB5466B /* FramingGuideOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FramingGuideOverlay.swift; sourceTree = "<group>"; };
+		ECFEC3C7FCF56FECBF9AFBA4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F094D0534AE48735F614B795 /* HistogramOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistogramOverlay.swift; sourceTree = "<group>"; };
+		F7E2DB6784918E749528DE14 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		F9538D71D37C014408D70D9D /* ToolbarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolbarView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		166192F644B1D801CFF294B0 /* CamMonitor */ = {
+			isa = PBXGroup;
+			children = (
+				B47DFB19FF91348842EB5D1A /* Info.plist */,
+				B7B132787EB5D27736861E0E /* App */,
+				9283BBA6F00D5419F6F5ECD4 /* Camera */,
+				F254729E10D7FF9403607119 /* Models */,
+				E9FAB2EC7A620933C298A4D6 /* Processing */,
+				172D4ED62C68E3DB9706D17D /* Resources */,
+				BDCFF6AB140FADC1F490FA40 /* UI */,
+			);
+			path = CamMonitor;
+			sourceTree = "<group>";
+		};
+		172D4ED62C68E3DB9706D17D /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				ECFEC3C7FCF56FECBF9AFBA4 /* Assets.xcassets */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		25D4E9E9CB20083A0B08367A /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				22C6175763934DC24F272B95 /* CamMonitor.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		39D5EC92EFBCD93B19080C0F = {
+			isa = PBXGroup;
+			children = (
+				166192F644B1D801CFF294B0 /* CamMonitor */,
+				25D4E9E9CB20083A0B08367A /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		9283BBA6F00D5419F6F5ECD4 /* Camera */ = {
+			isa = PBXGroup;
+			children = (
+				4C5098E4FDCB89EB40010CC9 /* CameraManager.swift */,
+				7560E3541DB57BC2597C7000 /* CameraPreviewView.swift */,
+			);
+			path = Camera;
+			sourceTree = "<group>";
+		};
+		B7B132787EB5D27736861E0E /* App */ = {
+			isa = PBXGroup;
+			children = (
+				0D27660B5D2BC2CE288AFD9B /* CamMonitorApp.swift */,
+				7AFC98D065BAA8AD954417A7 /* ContentView.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		BDCFF6AB140FADC1F490FA40 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				CC5AD51C39FCC198FEB5466B /* FramingGuideOverlay.swift */,
+				F094D0534AE48735F614B795 /* HistogramOverlay.swift */,
+				733623788AA0EBCDF8C18833 /* LoupeView.swift */,
+				2BBE7C6258745F941C49B48C /* SettingsView.swift */,
+				F9538D71D37C014408D70D9D /* ToolbarView.swift */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		E9FAB2EC7A620933C298A4D6 /* Processing */ = {
+			isa = PBXGroup;
+			children = (
+				0690D27DDB8A46DEB3798A86 /* HistogramCalculator.swift */,
+				5135017A94BD317C253BB406 /* MetalRenderer.swift */,
+				1482CEECF7BEB6F76744D913 /* Shaders.metal */,
+			);
+			path = Processing;
+			sourceTree = "<group>";
+		};
+		F254729E10D7FF9403607119 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				F7E2DB6784918E749528DE14 /* AppSettings.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1FDA40513351F7920B9E0F6F /* CamMonitor */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 23A7169BBEA8DFAD1C430F7C /* Build configuration list for PBXNativeTarget "CamMonitor" */;
+			buildPhases = (
+				0D957BFA3198B713F534D9B3 /* Sources */,
+				C7686B71E724F7225A5F0D39 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CamMonitor;
+			packageProductDependencies = (
+			);
+			productName = CamMonitor;
+			productReference = 22C6175763934DC24F272B95 /* CamMonitor.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E35BFF07440846BE537B569A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1500;
+			};
+			buildConfigurationList = 226157A60E98F8AFB6BE0FFA /* Build configuration list for PBXProject "CamMonitor" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 39D5EC92EFBCD93B19080C0F;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				1FDA40513351F7920B9E0F6F /* CamMonitor */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		C7686B71E724F7225A5F0D39 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F02FC487F786B636DA0E4828 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0D957BFA3198B713F534D9B3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FBEB5E9706B84F23AB1D4D51 /* AppSettings.swift in Sources */,
+				09DBF123F88F2667E3BDC8AC /* CamMonitorApp.swift in Sources */,
+				7C03FD37F2CB39710BE144F9 /* CameraManager.swift in Sources */,
+				2A8BA08CE403D3C04F4E3FE6 /* CameraPreviewView.swift in Sources */,
+				2F82D36BFD5D3B5BFF321B79 /* ContentView.swift in Sources */,
+				8B9C292D849DD1BF59D1D8C4 /* FramingGuideOverlay.swift in Sources */,
+				FFE5680CD7DCE9142620BACB /* HistogramCalculator.swift in Sources */,
+				0A14CC3399FFCE64B3B24882 /* HistogramOverlay.swift in Sources */,
+				EC78516A4657174A3DB235DE /* LoupeView.swift in Sources */,
+				E55D3761EFA3AEEA6002907F /* MetalRenderer.swift in Sources */,
+				37B3A4A08B06C091DA6BB846 /* SettingsView.swift in Sources */,
+				D27CAB9DFDB6C18C81D522D8 /* Shaders.metal in Sources */,
+				18F01552F5222421E2B9CDFC /* ToolbarView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		3BAD0198D5F6030B525E0EA3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = CamMonitor/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = CamMonitor;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				METAL_LIBRARY_FILE_BASE = default;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cammonitor.app;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A5707068A9C1F6FD47DB73E1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = CamMonitor/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = CamMonitor;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				METAL_LIBRARY_FILE_BASE = default;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cammonitor.app;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AB687B597817889A0171C7F2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "CamMonitor needs camera access to display your connected camera's video feed.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+		E8F7346D18B7198DDED251E3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "CamMonitor needs camera access to display your connected camera's video feed.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		226157A60E98F8AFB6BE0FFA /* Build configuration list for PBXProject "CamMonitor" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AB687B597817889A0171C7F2 /* Debug */,
+				E8F7346D18B7198DDED251E3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		23A7169BBEA8DFAD1C430F7C /* Build configuration list for PBXNativeTarget "CamMonitor" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A5707068A9C1F6FD47DB73E1 /* Debug */,
+				3BAD0198D5F6030B525E0EA3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = E35BFF07440846BE537B569A /* Project object */;
+}

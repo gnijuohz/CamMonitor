@@ -1,0 +1,40 @@
+name: CamMonitor
+options:
+  bundleIdPrefix: com.cammonitor
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "15.0"
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    TARGETED_DEVICE_FAMILY: 2  # iPad only
+    INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+    INFOPLIST_KEY_NSCameraUsageDescription: "CamMonitor needs camera access to display your connected camera's video feed."
+
+targets:
+  CamMonitor:
+    type: application
+    platform: iOS
+    sources:
+      - path: CamMonitor
+        excludes:
+          - "**/.DS_Store"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cammonitor.app
+        INFOPLIST_KEY_CFBundleDisplayName: CamMonitor
+        SWIFT_VERSION: "5.9"
+        METAL_LIBRARY_FILE_BASE: default
+    info:
+      path: CamMonitor/Info.plist
+      properties:
+        CFBundleDisplayName: CamMonitor
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSCameraUsageDescription: "CamMonitor needs camera access to display your connected camera's video feed."
