@@ -13,9 +13,21 @@ struct ContentView: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                // Video feed layer
-                CameraPreviewView(cameraManager: cameraManager, settings: settings)
-                    .ignoresSafeArea()
+                // Video feed layer - prefer USB, fall back to WiFi
+                if cameraManager.isConnected {
+                    // USB camera feed (preferred)
+                    CameraPreviewView(cameraManager: cameraManager, settings: settings)
+                        .ignoresSafeArea()
+                } else if wifiManager.isConnected, let frame = wifiManager.currentFrame {
+                    // WiFi camera feed (fallback)
+                    Image(uiImage: frame)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .ignoresSafeArea()
+                } else {
+                    // No camera - black background
+                    Color.black.ignoresSafeArea()
+                }
 
                 // Framing guide overlay
                 if settings.framingGuide != .none {
@@ -26,10 +38,21 @@ struct ContentView: View {
                 // Connection status indicator
                 VStack {
                     HStack {
-                        ConnectionStatusView(isConnected: cameraManager.isConnected)
-                            .padding(.leading, 20)
-                            .padding(.top, 20)
+                        ConnectionStatusView(
+                            isConnected: cameraManager.isConnected || wifiManager.isConnected,
+                            isWiFi: wifiManager.isConnected && !cameraManager.isConnected
+                        )
+                        .padding(.leading, 20)
+                        .padding(.top, 20)
+
                         Spacer()
+
+                        // Live view stats (WiFi only)
+                        if wifiManager.isConnected && !cameraManager.isConnected && settings.showLiveViewStats {
+                            LiveViewStatsView(wifiManager: wifiManager)
+                                .padding(.trailing, 20)
+                                .padding(.top, 20)
+                        }
                     }
                     Spacer()
                 }
@@ -37,7 +60,7 @@ struct ContentView: View {
                 // Histogram overlay
                 if settings.showHistogram {
                     HistogramOverlay(
-                        histogramData: cameraManager.histogramData,
+                        histogramData: cameraManager.isConnected ? cameraManager.histogramData : wifiManager.histogramData,
                         position: settings.histogramPosition,
                         size: settings.histogramSize
                     )
@@ -80,6 +103,9 @@ struct ContentView: View {
         .onDisappear {
             cameraManager.stopSession()
         }
+        .onChange(of: cameraManager.isConnected) { oldValue, newValue in
+            handleConnectionChange(usbConnected: newValue)
+        }
         .statusBarHidden(true)
     }
 
@@ -97,16 +123,69 @@ struct ContentView: View {
             }
         }
     }
+
+    private func handleConnectionChange(usbConnected: Bool) {
+        if usbConnected {
+            // USB connected - disconnect WiFi to prefer USB
+            if wifiManager.isConnected {
+                Log.camera.info("USB connected - switching from WiFi to USB")
+                Task {
+                    await wifiManager.disconnect()
+                }
+            }
+        } else {
+            // USB disconnected - try to auto-reconnect WiFi
+            if !wifiManager.isConnected && wifiManager.lastConnectedIP != nil {
+                Log.camera.info("USB disconnected - attempting WiFi auto-reconnect")
+                Task {
+                    await wifiManager.tryAutoReconnect()
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Live View Stats
+
+struct LiveViewStatsView: View {
+    @ObservedObject var wifiManager: WiFiCameraManager
+
+    var body: some View {
+        HStack(spacing: 8) {
+            // Resolution
+            if wifiManager.frameResolution != .zero {
+                Text("\(Int(wifiManager.frameResolution.width))x\(Int(wifiManager.frameResolution.height))")
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+            }
+
+            // FPS
+            Text("\(Int(wifiManager.currentFPS)) fps")
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Color.black.opacity(0.5))
+        .cornerRadius(4)
+    }
 }
 
 struct ConnectionStatusView: View {
     let isConnected: Bool
+    var isWiFi: Bool = false
 
     var body: some View {
-        Circle()
-            .fill(isConnected ? Color.green : Color.red)
-            .frame(width: 12, height: 12)
-            .shadow(color: .black.opacity(0.5), radius: 2)
+        HStack(spacing: 4) {
+            if isWiFi && isConnected {
+                Image(systemName: "wifi")
+                    .font(.system(size: 10))
+                    .foregroundColor(.green)
+            }
+            Circle()
+                .fill(isConnected ? Color.green : Color.red)
+                .frame(width: 12, height: 12)
+        }
+        .shadow(color: .black.opacity(0.5), radius: 2)
     }
 }
 

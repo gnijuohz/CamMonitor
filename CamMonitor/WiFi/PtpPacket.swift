@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - PTP-IP Packet Types
 
-enum PtpIpPacketType: UInt32 {
+enum PtpIpPacketType: UInt32, CustomStringConvertible {
     case initCommandRequest = 0x00000001
     case initCommandAck = 0x00000002
     case initEventRequest = 0x00000003
@@ -17,6 +17,25 @@ enum PtpIpPacketType: UInt32 {
     case endDataPacket = 0x0000000C
     case probeRequest = 0x0000000D
     case probeResponse = 0x0000000E
+
+    var description: String {
+        switch self {
+        case .initCommandRequest: return "InitCommandRequest"
+        case .initCommandAck: return "InitCommandAck"
+        case .initEventRequest: return "InitEventRequest"
+        case .initEventAck: return "InitEventAck"
+        case .initFail: return "InitFail"
+        case .operationRequest: return "OperationRequest"
+        case .operationResponse: return "OperationResponse"
+        case .event: return "Event"
+        case .startDataPacket: return "StartDataPacket"
+        case .dataPacket: return "DataPacket"
+        case .cancelTransaction: return "CancelTransaction"
+        case .endDataPacket: return "EndDataPacket"
+        case .probeRequest: return "ProbeRequest"
+        case .probeResponse: return "ProbeResponse"
+        }
+    }
 }
 
 // MARK: - PTP Operation Codes
@@ -57,7 +76,7 @@ enum PtpOperationCode: UInt16 {
 
 // MARK: - PTP Response Codes
 
-enum PtpResponseCode: UInt16 {
+enum PtpResponseCode: UInt16, CustomStringConvertible {
     case undefined = 0x2000
     case ok = 0x2001
     case generalError = 0x2002
@@ -91,6 +110,20 @@ enum PtpResponseCode: UInt16 {
     case sessionAlreadyOpen = 0x201E
     case transactionCancelled = 0x201F
     case specificationOfDestinationUnsupported = 0x2020
+
+    var description: String {
+        switch self {
+        case .ok: return "OK"
+        case .generalError: return "General Error"
+        case .sessionNotOpen: return "Session Not Open"
+        case .operationNotSupported: return "Operation Not Supported"
+        case .invalidObjectHandle: return "Invalid Object Handle"
+        case .accessDenied: return "Access Denied"
+        case .deviceBusy: return "Device Busy"
+        case .sessionAlreadyOpen: return "Session Already Open"
+        default: return "0x\(String(format: "%04X", rawValue))"
+        }
+    }
 }
 
 // MARK: - PTP-IP Packet Structure

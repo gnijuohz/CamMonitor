@@ -1,5 +1,6 @@
 import AVFoundation
 import Combine
+import os.log
 
 @MainActor
 class CameraManager: NSObject, ObservableObject {
@@ -25,22 +26,22 @@ class CameraManager: NSObject, ObservableObject {
     private func requestCameraPermission() {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized:
-            print("Camera access already authorized")
+            Log.camera.debug("Camera access already authorized")
             setupDeviceDiscovery()
         case .notDetermined:
-            print("Requesting camera permission...")
+            Log.camera.info("Requesting camera permission...")
             AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
                 Task { @MainActor in
                     if granted {
-                        print("Camera access granted")
+                        Log.camera.info("Camera access granted")
                         self?.setupDeviceDiscovery()
                     } else {
-                        print("Camera access denied")
+                        Log.camera.warning("Camera access denied by user")
                     }
                 }
             }
         case .denied, .restricted:
-            print("Camera access denied or restricted")
+            Log.camera.warning("Camera access denied or restricted")
         @unknown default:
             break
         }
@@ -60,14 +61,10 @@ class CameraManager: NSObject, ObservableObject {
             position: .unspecified
         ).devices
 
-        print("=== Available Video Devices ===")
+        Log.camera.debug("Available video devices: \(allDevices.count)")
         for device in allDevices {
-            print("Device: \(device.localizedName)")
-            print("  - Type: \(device.deviceType)")
-            print("  - UniqueID: \(device.uniqueID)")
-            print("  - ModelID: \(device.modelID)")
+            Log.camera.debug("Device: \(device.localizedName) (\(device.modelID))")
         }
-        print("=== End Device List ===")
 
         // Discover external video devices (USB cameras)
         deviceDiscoverySession = AVCaptureDevice.DiscoverySession(
@@ -103,7 +100,7 @@ class CameraManager: NSObject, ObservableObject {
               device.deviceType == .external,
               device.hasMediaType(.video) else { return }
 
-        print("External camera connected: \(device.localizedName)")
+        Log.camera.info("External camera connected: \(device.localizedName)")
         configureSession(with: device)
     }
 
@@ -111,7 +108,7 @@ class CameraManager: NSObject, ObservableObject {
         guard let device = notification.object as? AVCaptureDevice,
               device == currentDevice else { return }
 
-        print("Camera disconnected: \(device.localizedName)")
+        Log.camera.info("Camera disconnected: \(device.localizedName)")
         isConnected = false
         currentDevice = nil
     }
@@ -151,11 +148,11 @@ class CameraManager: NSObject, ObservableObject {
                 if session.canAddInput(input) {
                     session.addInput(input)
                 } else {
-                    print("Could not add video input")
+                    Log.camera.error("Could not add video input")
                     return
                 }
             } catch {
-                print("Could not create video input: \(error)")
+                Log.camera.error("Could not create video input: \(error.localizedDescription)")
                 return
             }
 
@@ -170,7 +167,7 @@ class CameraManager: NSObject, ObservableObject {
             if session.canAddOutput(output) {
                 session.addOutput(output)
             } else {
-                print("Could not add video output")
+                Log.camera.error("Could not add video output")
                 return
             }
 

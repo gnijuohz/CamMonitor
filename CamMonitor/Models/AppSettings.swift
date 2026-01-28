@@ -98,6 +98,11 @@ class AppSettings: ObservableObject {
         didSet { save() }
     }
 
+    // WiFi Live View
+    @Published var showLiveViewStats: Bool = true {
+        didSet { save() }
+    }
+
     private let defaults = UserDefaults.standard
 
     init() {
@@ -123,6 +128,7 @@ class AppSettings: ObservableObject {
         defaults.set(histogramSize.rawValue, forKey: "histogramSize")
         defaults.set(framingGuide.rawValue, forKey: "framingGuide")
         defaults.set(guideOpacity, forKey: "guideOpacity")
+        defaults.set(showLiveViewStats, forKey: "showLiveViewStats")
     }
 
     private func load() {
@@ -165,6 +171,11 @@ class AppSettings: ObservableObject {
 
         if defaults.object(forKey: "guideOpacity") != nil {
             guideOpacity = defaults.double(forKey: "guideOpacity")
+        }
+
+        // Default to true if not set
+        if defaults.object(forKey: "showLiveViewStats") != nil {
+            showLiveViewStats = defaults.bool(forKey: "showLiveViewStats")
         }
     }
 }

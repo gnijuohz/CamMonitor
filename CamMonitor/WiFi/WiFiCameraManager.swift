@@ -5,14 +5,8 @@ import UIKit
 /// High-level WiFi camera manager
 /// Provides similar interface to CameraManager but for WiFi connections
 ///
-/// ## Current Status (January 2026)
-/// - PTP-IP connection: ✅ Working
-/// - Sony authentication: ✅ Working
-/// - Live view streaming: ❌ Not implemented (needs reverse engineering)
-///
-/// The Sony a6700 uses PTP-IP protocol which we can connect to and authenticate,
-/// but live view streaming requires camera-specific operation codes that Sony
-/// hasn't publicly documented. See SonyPtpCamera.swift for research notes.
+/// Uses PTP-IP protocol with Sony Camera Remote Command extensions.
+/// Live view is implemented via polling GetObject with handle 0xFFFFC002.
 @MainActor
 class WiFiCameraManager: ObservableObject {
     @Published var isConnected = false
@@ -21,11 +15,24 @@ class WiFiCameraManager: ObservableObject {
     @Published var currentFrame: UIImage?
     @Published var histogramData: [Float] = Array(repeating: 0, count: 256)
 
+    // Live view stats
+    @Published var currentFPS: Double = 0
+    @Published var frameResolution: CGSize = .zero
+    @Published var frameCount: Int = 0
+
     private var camera: SonyPtpCamera?
     private var liveViewTask: Task<Void, Never>?
 
+    // FPS calculation
+    private var fpsFrameCount = 0
+    private var fpsLastUpdate = Date()
+
     // Camera IP - could be discovered or manually entered
     @Published var cameraIP: String = "192.168.122.1" // Default Sony camera IP
+
+    // For auto-reconnect
+    var lastConnectedIP: String?
+    var autoReconnectEnabled = true
 
     init() {}
 
@@ -51,12 +58,13 @@ class WiFiCameraManager: ObservableObject {
             self.camera = sonyCamera
             self.isConnected = true
             self.isConnecting = false
+            self.lastConnectedIP = cameraIP
 
             // Start live view
             await startLiveView()
 
         } catch {
-            print("WiFi: Connection failed: \(error)")
+            Log.wifi.error("Connection failed: \(error)")
             self.connectionError = error.localizedDescription
             self.isConnecting = false
             self.camera = nil
@@ -77,9 +85,25 @@ class WiFiCameraManager: ObservableObject {
     private func handleDisconnection() {
         isConnected = false
         currentFrame = nil
+        currentFPS = 0
         liveViewTask?.cancel()
         liveViewTask = nil
         camera = nil
+    }
+
+    /// Try to reconnect to the last known camera
+    func tryAutoReconnect() async -> Bool {
+        guard autoReconnectEnabled,
+              let lastIP = lastConnectedIP,
+              !isConnected,
+              !isConnecting else {
+            return false
+        }
+
+        Log.wifi.info("Attempting auto-reconnect to \(lastIP)")
+        cameraIP = lastIP
+        await connect()
+        return isConnected
     }
 
     // MARK: - Live View
@@ -87,24 +111,48 @@ class WiFiCameraManager: ObservableObject {
     private func startLiveView() async {
         guard let camera = camera else { return }
 
+        // Reset stats
+        fpsFrameCount = 0
+        fpsLastUpdate = Date()
+        frameCount = 0
+
         liveViewTask = Task {
             do {
                 let frameStream = try await camera.startLiveView()
 
-                for await frameData in frameStream {
+                for await jpegData in frameStream {
                     if Task.isCancelled { break }
 
-                    // Parse and display frame
-                    if let frame = SonyLiveViewFrame.parse(from: frameData),
-                       let image = UIImage(data: frame.jpegData) {
+                    // frameStream now yields parsed JPEG data directly
+                    if let image = UIImage(data: jpegData) {
                         await MainActor.run {
                             self.currentFrame = image
+                            self.frameCount += 1
+                            self.updateStats(image: image)
                         }
                     }
                 }
             } catch {
-                print("WiFi: Live view error: \(error)")
+                Log.wifi.error("Live view error: \(error)")
             }
+        }
+    }
+
+    private func updateStats(image: UIImage) {
+        // Update resolution
+        if frameResolution != image.size {
+            frameResolution = image.size
+        }
+
+        // Update FPS (calculate every second)
+        fpsFrameCount += 1
+        let now = Date()
+        let elapsed = now.timeIntervalSince(fpsLastUpdate)
+
+        if elapsed >= 1.0 {
+            currentFPS = Double(fpsFrameCount) / elapsed
+            fpsFrameCount = 0
+            fpsLastUpdate = now
         }
     }
 
@@ -116,7 +164,7 @@ class WiFiCameraManager: ObservableObject {
         do {
             try await camera.initiateCapture()
         } catch {
-            print("WiFi: Capture failed: \(error)")
+            Log.wifi.error("Capture failed: \(error)")
         }
     }
 }
@@ -127,12 +175,85 @@ import SwiftUI
 
 struct WiFiConnectionView: View {
     @ObservedObject var wifiManager: WiFiCameraManager
+    @StateObject private var discovery = CameraDiscovery()
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Camera Connection") {
+                // Discovered cameras section
+                Section {
+                    if discovery.isSearching {
+                        HStack {
+                            ProgressView()
+                                .padding(.trailing, 8)
+                            Text("Searching for cameras...")
+                        }
+                    } else if discovery.discoveredCameras.isEmpty {
+                        Button {
+                            discovery.startDiscovery()
+                        } label: {
+                            HStack {
+                                Image(systemName: "magnifyingglass")
+                                Text("Search for Cameras")
+                            }
+                        }
+                    }
+
+                    ForEach(discovery.discoveredCameras) { camera in
+                        Button {
+                            if camera.requiresSSH {
+                                // Can't connect directly - show warning
+                            } else {
+                                wifiManager.cameraIP = camera.ipAddress
+                                Task {
+                                    await wifiManager.connect()
+                                }
+                            }
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(camera.friendlyName ?? camera.server)
+                                        .foregroundColor(camera.requiresSSH ? .secondary : .primary)
+                                    HStack(spacing: 4) {
+                                        Text(camera.ipAddress)
+                                        if camera.requiresSSH {
+                                            Text("• SSH Required")
+                                                .foregroundColor(.orange)
+                                        }
+                                        if camera.requiresPairing {
+                                            Text("• Pairing Required")
+                                                .foregroundColor(.yellow)
+                                        }
+                                    }
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                                }
+                                Spacer()
+                                if camera.requiresSSH {
+                                    Image(systemName: "lock.fill")
+                                        .foregroundColor(.orange)
+                                } else if wifiManager.cameraIP == camera.ipAddress && wifiManager.isConnected {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundColor(.green)
+                                }
+                            }
+                        }
+                        .disabled(wifiManager.isConnecting || camera.requiresSSH)
+                    }
+                } header: {
+                    Text("Discovered Cameras")
+                } footer: {
+                    if !discovery.discoveredCameras.isEmpty {
+                        Button("Search Again") {
+                            discovery.startDiscovery()
+                        }
+                        .font(.caption)
+                    }
+                }
+
+                // Manual IP entry section
+                Section("Manual Connection") {
                     TextField("Camera IP Address", text: $wifiManager.cameraIP)
                         .keyboardType(.decimalPad)
                         .autocorrectionDisabled()
@@ -147,7 +268,7 @@ struct WiFiConnectionView: View {
                         HStack {
                             Image(systemName: "checkmark.circle.fill")
                                 .foregroundColor(.green)
-                            Text("Connected")
+                            Text("Connected to \(wifiManager.cameraIP)")
                         }
                     }
 
@@ -172,16 +293,16 @@ struct WiFiConnectionView: View {
                                 await wifiManager.connect()
                             }
                         }
-                        .disabled(wifiManager.isConnecting)
+                        .disabled(wifiManager.isConnecting || wifiManager.cameraIP.isEmpty)
                     }
                 }
 
                 Section("Instructions") {
                     Text("""
-                    1. On camera: Menu → Network → Smartphone Connection
-                    2. Connect your iPad to the camera's WiFi network
-                    3. Enter the camera's IP address above
-                    4. Tap Connect
+                    1. On camera: Menu → Network → PC Remote Function
+                    2. Connect iPad to camera's WiFi network
+                    3. Tap "Search for Cameras" or enter IP manually
+                    4. Select your camera to connect
                     """)
                     .font(.caption)
                     .foregroundColor(.secondary)
@@ -195,6 +316,13 @@ struct WiFiConnectionView: View {
                         dismiss()
                     }
                 }
+            }
+            .onAppear {
+                // Auto-start discovery
+                discovery.startDiscovery()
+            }
+            .onDisappear {
+                discovery.stopDiscovery()
             }
         }
     }

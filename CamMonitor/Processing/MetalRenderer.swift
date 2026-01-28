@@ -46,7 +46,7 @@ class MetalRenderer {
 
     private func setupPipeline() {
         guard let library = device.makeDefaultLibrary() else {
-            print("Failed to create Metal library")
+            Log.camera.error("Failed to create Metal library")
             return
         }
 
@@ -64,7 +64,7 @@ class MetalRenderer {
         do {
             pipelineState = try device.makeRenderPipelineState(descriptor: pipelineDescriptor)
         } catch {
-            print("Failed to create render pipeline state: \(error)")
+            Log.camera.error("Failed to create render pipeline state: \(error)")
         }
     }
 
