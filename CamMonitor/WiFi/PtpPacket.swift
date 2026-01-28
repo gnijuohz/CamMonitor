@@ -49,6 +49,10 @@ enum PtpOperationCode: UInt16 {
     case sonyGetControlDeviceDesc = 0x9206
     case sonySetControlDeviceB = 0x9207
     case sonyGetAllDevicePropData = 0x9209
+
+    // Sony live view operations (may vary by model)
+    case sonyGetLiveViewInfo = 0x920A
+    case sonyGetLiveViewData = 0x920B
 }
 
 // MARK: - PTP Response Codes
@@ -113,8 +117,9 @@ struct PtpIpPacket {
     static func deserialize(from data: Data) -> PtpIpPacket? {
         guard data.count >= 8 else { return nil }
 
-        let length = data.withUnsafeBytes { $0.load(fromByteOffset: 0, as: UInt32.self).littleEndian }
-        let typeRaw = data.withUnsafeBytes { $0.load(fromByteOffset: 4, as: UInt32.self).littleEndian }
+        // Read UInt32 values byte-by-byte to avoid alignment issues
+        let length = UInt32(data[0]) | (UInt32(data[1]) << 8) | (UInt32(data[2]) << 16) | (UInt32(data[3]) << 24)
+        let typeRaw = UInt32(data[4]) | (UInt32(data[5]) << 8) | (UInt32(data[6]) << 16) | (UInt32(data[7]) << 24)
 
         guard let packetType = PtpIpPacketType(rawValue: typeRaw) else { return nil }
 
@@ -166,8 +171,8 @@ struct PtpOperationRequest {
     let transactionID: UInt32
     let parameters: [UInt32]
 
-    init(operationCode: PtpOperationCode, transactionID: UInt32, parameters: [UInt32] = []) {
-        self.dataPhaseInfo = 1 // No data phase
+    init(operationCode: PtpOperationCode, transactionID: UInt32, parameters: [UInt32] = [], dataPhaseInfo: UInt32 = 1) {
+        self.dataPhaseInfo = dataPhaseInfo // 1 = no data, 2 = data out from initiator
         self.operationCode = operationCode
         self.transactionID = transactionID
         self.parameters = parameters
@@ -205,19 +210,18 @@ struct PtpOperationResponse {
         guard packet.packetType == .operationResponse,
               packet.payload.count >= 6 else { return nil }
 
-        let responseCodeRaw = packet.payload.withUnsafeBytes {
-            $0.load(fromByteOffset: 0, as: UInt16.self).littleEndian
-        }
-        let transactionID = packet.payload.withUnsafeBytes {
-            $0.load(fromByteOffset: 2, as: UInt32.self).littleEndian
-        }
+        let data = packet.payload
+
+        // Read UInt16 at offset 0 (little-endian)
+        let responseCodeRaw = UInt16(data[0]) | (UInt16(data[1]) << 8)
+
+        // Read UInt32 at offset 2 (little-endian)
+        let transactionID = UInt32(data[2]) | (UInt32(data[3]) << 8) | (UInt32(data[4]) << 16) | (UInt32(data[5]) << 24)
 
         var parameters: [UInt32] = []
         var offset = 6
-        while offset + 4 <= packet.payload.count {
-            let param = packet.payload.withUnsafeBytes {
-                $0.load(fromByteOffset: offset, as: UInt32.self).littleEndian
-            }
+        while offset + 4 <= data.count {
+            let param = UInt32(data[offset]) | (UInt32(data[offset + 1]) << 8) | (UInt32(data[offset + 2]) << 16) | (UInt32(data[offset + 3]) << 24)
             parameters.append(param)
             offset += 4
         }

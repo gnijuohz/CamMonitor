@@ -38,3 +38,11 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         NSCameraUsageDescription: "CamMonitor needs camera access to display your connected camera's video feed."
+        NSLocalNetworkUsageDescription: "CamMonitor needs local network access to connect to your camera over WiFi."
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoads: false
+          NSExceptionDomains:
+            192.168.122.1:
+              NSExceptionAllowsInsecureHTTPLoads: true
+              NSIncludesSubdomains: true

@@ -2,10 +2,12 @@ import SwiftUI
 
 struct ContentView: View {
     @StateObject private var cameraManager = CameraManager()
+    @StateObject private var wifiManager = WiFiCameraManager()
     @StateObject private var settings = AppSettings()
 
     @State private var showToolbar = false
     @State private var showSettings = false
+    @State private var showWiFiSettings = false
     @State private var toolbarHideTask: Task<Void, Never>?
 
     var body: some View {
@@ -55,8 +57,8 @@ struct ContentView: View {
                 }
 
                 // No camera message
-                if !cameraManager.isConnected {
-                    NoCameraView()
+                if !cameraManager.isConnected && !wifiManager.isConnected {
+                    NoCameraView(onWiFiTapped: { showWiFiSettings = true })
                 }
             }
             .onTapGesture {
@@ -68,6 +70,9 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showSettings) {
             SettingsView(settings: settings)
+        }
+        .sheet(isPresented: $showWiFiSettings) {
+            WiFiConnectionView(wifiManager: wifiManager)
         }
         .onAppear {
             cameraManager.startSession()
@@ -106,6 +111,8 @@ struct ConnectionStatusView: View {
 }
 
 struct NoCameraView: View {
+    var onWiFiTapped: () -> Void
+
     var body: some View {
         VStack(spacing: 16) {
             Image(systemName: "video.slash")
@@ -121,6 +128,19 @@ struct NoCameraView: View {
                 .font(.callout)
                 .foregroundColor(.gray)
                 .multilineTextAlignment(.center)
+
+            Divider()
+                .background(Color.gray.opacity(0.5))
+                .padding(.vertical, 8)
+
+            Button(action: onWiFiTapped) {
+                HStack {
+                    Image(systemName: "wifi")
+                    Text("Connect via WiFi")
+                }
+                .font(.callout)
+                .foregroundColor(.blue)
+            }
         }
         .padding(40)
         .background(
@@ -132,4 +152,9 @@ struct NoCameraView: View {
 
 #Preview {
     ContentView()
+}
+
+#Preview("No Camera View") {
+    NoCameraView(onWiFiTapped: {})
+        .preferredColorScheme(.dark)
 }
