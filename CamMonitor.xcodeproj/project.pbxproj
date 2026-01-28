@@ -3,10 +3,11 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 63;
+	objectVersion = 77;
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0736BC382288F63E77FFF2C2 /* WiFiCameraManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82FBCA1EBEA1ED5C96B28050 /* WiFiCameraManager.swift */; };
 		09DBF123F88F2667E3BDC8AC /* CamMonitorApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D27660B5D2BC2CE288AFD9B /* CamMonitorApp.swift */; };
 		0A14CC3399FFCE64B3B24882 /* HistogramOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = F094D0534AE48735F614B795 /* HistogramOverlay.swift */; };
 		18F01552F5222421E2B9CDFC /* ToolbarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9538D71D37C014408D70D9D /* ToolbarView.swift */; };
@@ -15,6 +16,9 @@
 		37B3A4A08B06C091DA6BB846 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BBE7C6258745F941C49B48C /* SettingsView.swift */; };
 		7C03FD37F2CB39710BE144F9 /* CameraManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C5098E4FDCB89EB40010CC9 /* CameraManager.swift */; };
 		8B9C292D849DD1BF59D1D8C4 /* FramingGuideOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC5AD51C39FCC198FEB5466B /* FramingGuideOverlay.swift */; };
+		9223A24DD00EFC169A756AC5 /* PtpIpClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51AFA052EF560F13F1D46EA7 /* PtpIpClient.swift */; };
+		959520E17C35F5DD17CC388D /* SonyPtpCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2199D64F0B2E92F112A5E06D /* SonyPtpCamera.swift */; };
+		9E5129693B6D5EBBD6960ADD /* PtpPacket.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D0E497BBFBCCC3BB6A9581A /* PtpPacket.swift */; };
 		D27CAB9DFDB6C18C81D522D8 /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 1482CEECF7BEB6F76744D913 /* Shaders.metal */; };
 		E55D3761EFA3AEEA6002907F /* MetalRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5135017A94BD317C253BB406 /* MetalRenderer.swift */; };
 		EC78516A4657174A3DB235DE /* LoupeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 733623788AA0EBCDF8C18833 /* LoupeView.swift */; };
@@ -27,13 +31,17 @@
 		0690D27DDB8A46DEB3798A86 /* HistogramCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistogramCalculator.swift; sourceTree = "<group>"; };
 		0D27660B5D2BC2CE288AFD9B /* CamMonitorApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CamMonitorApp.swift; sourceTree = "<group>"; };
 		1482CEECF7BEB6F76744D913 /* Shaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Shaders.metal; sourceTree = "<group>"; };
-		22C6175763934DC24F272B95 /* CamMonitor.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CamMonitor.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1D0E497BBFBCCC3BB6A9581A /* PtpPacket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PtpPacket.swift; sourceTree = "<group>"; };
+		2199D64F0B2E92F112A5E06D /* SonyPtpCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SonyPtpCamera.swift; sourceTree = "<group>"; };
+		22C6175763934DC24F272B95 /* CamMonitor.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CamMonitor.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2BBE7C6258745F941C49B48C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		4C5098E4FDCB89EB40010CC9 /* CameraManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraManager.swift; sourceTree = "<group>"; };
 		5135017A94BD317C253BB406 /* MetalRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalRenderer.swift; sourceTree = "<group>"; };
+		51AFA052EF560F13F1D46EA7 /* PtpIpClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PtpIpClient.swift; sourceTree = "<group>"; };
 		733623788AA0EBCDF8C18833 /* LoupeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoupeView.swift; sourceTree = "<group>"; };
 		7560E3541DB57BC2597C7000 /* CameraPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreviewView.swift; sourceTree = "<group>"; };
 		7AFC98D065BAA8AD954417A7 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		82FBCA1EBEA1ED5C96B28050 /* WiFiCameraManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiCameraManager.swift; sourceTree = "<group>"; };
 		B47DFB19FF91348842EB5D1A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		CC5AD51C39FCC198FEB5466B /* FramingGuideOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FramingGuideOverlay.swift; sourceTree = "<group>"; };
 		ECFEC3C7FCF56FECBF9AFBA4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -53,6 +61,7 @@
 				E9FAB2EC7A620933C298A4D6 /* Processing */,
 				172D4ED62C68E3DB9706D17D /* Resources */,
 				BDCFF6AB140FADC1F490FA40 /* UI */,
+				F7CC54C6423B7A634D55DDAC /* WiFi */,
 			);
 			path = CamMonitor;
 			sourceTree = "<group>";
@@ -129,6 +138,17 @@
 			path = Models;
 			sourceTree = "<group>";
 		};
+		F7CC54C6423B7A634D55DDAC /* WiFi */ = {
+			isa = PBXGroup;
+			children = (
+				51AFA052EF560F13F1D46EA7 /* PtpIpClient.swift */,
+				1D0E497BBFBCCC3BB6A9581A /* PtpPacket.swift */,
+				2199D64F0B2E92F112A5E06D /* SonyPtpCamera.swift */,
+				82FBCA1EBEA1ED5C96B28050 /* WiFiCameraManager.swift */,
+			);
+			path = WiFi;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -169,6 +189,7 @@
 			);
 			mainGroup = 39D5EC92EFBCD93B19080C0F;
 			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -203,9 +224,13 @@
 				0A14CC3399FFCE64B3B24882 /* HistogramOverlay.swift in Sources */,
 				EC78516A4657174A3DB235DE /* LoupeView.swift in Sources */,
 				E55D3761EFA3AEEA6002907F /* MetalRenderer.swift in Sources */,
+				9223A24DD00EFC169A756AC5 /* PtpIpClient.swift in Sources */,
+				9E5129693B6D5EBBD6960ADD /* PtpPacket.swift in Sources */,
 				37B3A4A08B06C091DA6BB846 /* SettingsView.swift in Sources */,
 				D27CAB9DFDB6C18C81D522D8 /* Shaders.metal in Sources */,
+				959520E17C35F5DD17CC388D /* SonyPtpCamera.swift in Sources */,
 				18F01552F5222421E2B9CDFC /* ToolbarView.swift in Sources */,
+				0736BC382288F63E77FFF2C2 /* WiFiCameraManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -217,7 +242,6 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				DEVELOPMENT_TEAM = S3GG6B9SBF;
 				INFOPLIST_FILE = CamMonitor/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = CamMonitor;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -237,7 +261,6 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				DEVELOPMENT_TEAM = S3GG6B9SBF;
 				INFOPLIST_FILE = CamMonitor/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = CamMonitor;
 				LD_RUNPATH_SEARCH_PATHS = (
