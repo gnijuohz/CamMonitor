@@ -19,7 +19,31 @@ class CameraManager: NSObject, ObservableObject {
 
     override init() {
         super.init()
-        setupDeviceDiscovery()
+        requestCameraPermission()
+    }
+
+    private func requestCameraPermission() {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            print("Camera access already authorized")
+            setupDeviceDiscovery()
+        case .notDetermined:
+            print("Requesting camera permission...")
+            AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+                Task { @MainActor in
+                    if granted {
+                        print("Camera access granted")
+                        self?.setupDeviceDiscovery()
+                    } else {
+                        print("Camera access denied")
+                    }
+                }
+            }
+        case .denied, .restricted:
+            print("Camera access denied or restricted")
+        @unknown default:
+            break
+        }
     }
 
     deinit {
@@ -29,6 +53,22 @@ class CameraManager: NSObject, ObservableObject {
     }
 
     private func setupDeviceDiscovery() {
+        // Log all available video devices for debugging
+        let allDevices = AVCaptureDevice.DiscoverySession(
+            deviceTypes: [.external, .builtInWideAngleCamera, .builtInUltraWideCamera, .builtInTelephotoCamera],
+            mediaType: .video,
+            position: .unspecified
+        ).devices
+
+        print("=== Available Video Devices ===")
+        for device in allDevices {
+            print("Device: \(device.localizedName)")
+            print("  - Type: \(device.deviceType)")
+            print("  - UniqueID: \(device.uniqueID)")
+            print("  - ModelID: \(device.modelID)")
+        }
+        print("=== End Device List ===")
+
         // Discover external video devices (USB cameras)
         deviceDiscoverySession = AVCaptureDevice.DiscoverySession(
             deviceTypes: [.external],

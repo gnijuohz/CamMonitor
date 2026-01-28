@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 77;
+	objectVersion = 63;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -27,7 +27,7 @@
 		0690D27DDB8A46DEB3798A86 /* HistogramCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistogramCalculator.swift; sourceTree = "<group>"; };
 		0D27660B5D2BC2CE288AFD9B /* CamMonitorApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CamMonitorApp.swift; sourceTree = "<group>"; };
 		1482CEECF7BEB6F76744D913 /* Shaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Shaders.metal; sourceTree = "<group>"; };
-		22C6175763934DC24F272B95 /* CamMonitor.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CamMonitor.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		22C6175763934DC24F272B95 /* CamMonitor.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CamMonitor.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2BBE7C6258745F941C49B48C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		4C5098E4FDCB89EB40010CC9 /* CameraManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraManager.swift; sourceTree = "<group>"; };
 		5135017A94BD317C253BB406 /* MetalRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalRenderer.swift; sourceTree = "<group>"; };
@@ -169,7 +169,6 @@
 			);
 			mainGroup = 39D5EC92EFBCD93B19080C0F;
 			minimizedProjectReferenceProxies = 1;
-			preferredProjectObjectVersion = 77;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -218,6 +217,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = S3GG6B9SBF;
 				INFOPLIST_FILE = CamMonitor/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = CamMonitor;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -237,6 +237,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = S3GG6B9SBF;
 				INFOPLIST_FILE = CamMonitor/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = CamMonitor;
 				LD_RUNPATH_SEARCH_PATHS = (
