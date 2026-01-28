@@ -66,6 +66,11 @@ struct ContentView: View {
                     )
                 }
 
+                // Camera control overlay (WiFi only)
+                if wifiManager.isConnected && !cameraManager.isConnected {
+                    CameraControlOverlay(wifiManager: wifiManager)
+                }
+
                 // Toolbar
                 if showToolbar {
                     VStack {
@@ -229,6 +234,115 @@ struct NoCameraView: View {
     }
 }
 
+// MARK: - Camera Control Overlay
+
+struct CameraControlOverlay: View {
+    @ObservedObject var wifiManager: WiFiCameraManager
+    @State private var isRecording = false
+    @State private var isFocusing = false
+    @State private var isCapturing = false
+
+    var body: some View {
+        VStack {
+            Spacer()
+            HStack {
+                Spacer()
+
+                // Control buttons
+                HStack(spacing: 20) {
+                    // Autofocus button
+                    CameraControlButton(
+                        icon: "viewfinder",
+                        label: "AF",
+                        isActive: isFocusing
+                    ) {
+                        Task {
+                            isFocusing = true
+                            await wifiManager.triggerAutofocus()
+                            isFocusing = false
+                        }
+                    }
+
+                    // Capture button (large, centered)
+                    CaptureButton(isCapturing: isCapturing) {
+                        Task {
+                            isCapturing = true
+                            await wifiManager.capturePhoto()
+                            isCapturing = false
+                        }
+                    }
+
+                    // Record button
+                    CameraControlButton(
+                        icon: isRecording ? "stop.fill" : "record.circle",
+                        label: isRecording ? "Stop" : "Rec",
+                        isActive: isRecording,
+                        activeColor: .red
+                    ) {
+                        Task {
+                            await wifiManager.toggleRecording()
+                            isRecording.toggle()
+                        }
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 16)
+                .background(
+                    RoundedRectangle(cornerRadius: 16)
+                        .fill(Color.black.opacity(0.6))
+                )
+
+                Spacer()
+            }
+            .padding(.bottom, 100)
+        }
+    }
+}
+
+struct CameraControlButton: View {
+    let icon: String
+    let label: String
+    var isActive: Bool = false
+    var activeColor: Color = .blue
+
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 24))
+                    .foregroundColor(isActive ? activeColor : .white)
+                Text(label)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(isActive ? activeColor : .white.opacity(0.8))
+            }
+            .frame(width: 50, height: 50)
+        }
+        .disabled(isActive)
+    }
+}
+
+struct CaptureButton: View {
+    var isCapturing: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Circle()
+                    .stroke(Color.white, lineWidth: 3)
+                    .frame(width: 70, height: 70)
+
+                Circle()
+                    .fill(isCapturing ? Color.gray : Color.white)
+                    .frame(width: 58, height: 58)
+            }
+        }
+        .disabled(isCapturing)
+    }
+}
+
 #Preview {
     ContentView()
 }
@@ -236,4 +350,11 @@ struct NoCameraView: View {
 #Preview("No Camera View") {
     NoCameraView(onWiFiTapped: {})
         .preferredColorScheme(.dark)
+}
+
+#Preview("Camera Controls") {
+    ZStack {
+        Color.black
+        CameraControlOverlay(wifiManager: WiFiCameraManager())
+    }
 }

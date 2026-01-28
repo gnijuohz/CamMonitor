@@ -173,9 +173,29 @@ class WiFiCameraManager: ObservableObject {
         guard let camera = camera, isConnected else { return }
 
         do {
-            try await camera.initiateCapture()
+            try await camera.capturePhoto()
         } catch {
             Log.wifi.error("Capture failed: \(error)")
+        }
+    }
+
+    func triggerAutofocus() async {
+        guard let camera = camera, isConnected else { return }
+
+        do {
+            try await camera.autofocus()
+        } catch {
+            Log.wifi.error("Autofocus failed: \(error)")
+        }
+    }
+
+    func toggleRecording() async {
+        guard let camera = camera, isConnected else { return }
+
+        do {
+            try await camera.toggleRecording()
+        } catch {
+            Log.wifi.error("Toggle recording failed: \(error)")
         }
     }
 }

@@ -115,12 +115,71 @@ class SonyPtpCamera {
 
     // MARK: - Camera Control
 
-    func initiateCapture() async throws {
-        Log.wifi.info("Sony: Initiating capture...")
-        let response = try await client.sendOperation(.initiateCapture, parameters: [0, 0])
-        if response.responseCode != .ok {
-            Log.wifi.error("Sony: Capture failed: \(response.responseCode)")
+    /// Sony control property codes
+    private enum ControlProperty: UInt32, CustomStringConvertible {
+        case autofocus = 0xD2C1
+        case capture = 0xD2C2
+        case aeLock = 0xD2C5
+        case movieRecord = 0xD2C8
+
+        var description: String {
+            switch self {
+            case .autofocus: return "Autofocus"
+            case .capture: return "Capture"
+            case .aeLock: return "AE Lock"
+            case .movieRecord: return "Movie Record"
+            }
         }
+    }
+
+    /// Take a photo
+    func capturePhoto() async throws {
+        Log.wifi.info("Sony: Capturing photo...")
+
+        // Half-press (focus) then full press (capture)
+        try await setControlValue(.capture, value: 1)  // Half press - AF
+        try await Task.sleep(nanoseconds: 100_000_000)  // Brief delay
+        try await setControlValue(.capture, value: 2)  // Full press - capture
+        try await Task.sleep(nanoseconds: 100_000_000)
+        try await setControlValue(.capture, value: 0)  // Release
+    }
+
+    /// Trigger autofocus
+    func autofocus() async throws {
+        Log.wifi.info("Sony: Triggering autofocus...")
+        try await setControlValue(.autofocus, value: 2)  // AF-On
+        try await Task.sleep(nanoseconds: 500_000_000)   // Hold for 500ms
+        try await setControlValue(.autofocus, value: 1)  // AF-Off
+    }
+
+    /// Start or stop video recording
+    func toggleRecording() async throws {
+        Log.wifi.info("Sony: Toggling recording...")
+        try await setControlValue(.movieRecord, value: 2)  // Toggle
+        try await Task.sleep(nanoseconds: 100_000_000)
+        try await setControlValue(.movieRecord, value: 1)  // Release
+    }
+
+    /// Set a control property value
+    private func setControlValue(_ property: ControlProperty, value: UInt16) async throws {
+        // Build the data payload - Sony uses little-endian UInt16
+        var data = Data()
+        data.append(contentsOf: withUnsafeBytes(of: value.littleEndian) { Array($0) })
+
+        let response = try await client.sendOperationWithData(
+            .sonySetControlDeviceA,
+            data: data,
+            parameters: [property.rawValue]
+        )
+
+        if response.responseCode != .ok && response.responseCode != .undefined {
+            Log.wifi.error("Sony: Control \(property) failed: \(response.responseCode)")
+        }
+    }
+
+    /// Legacy capture method
+    func initiateCapture() async throws {
+        try await capturePhoto()
     }
 
     // MARK: - Live View
