@@ -4,6 +4,15 @@ import UIKit
 
 /// High-level WiFi camera manager
 /// Provides similar interface to CameraManager but for WiFi connections
+///
+/// ## Current Status (January 2026)
+/// - PTP-IP connection: ✅ Working
+/// - Sony authentication: ✅ Working
+/// - Live view streaming: ❌ Not implemented (needs reverse engineering)
+///
+/// The Sony a6700 uses PTP-IP protocol which we can connect to and authenticate,
+/// but live view streaming requires camera-specific operation codes that Sony
+/// hasn't publicly documented. See SonyPtpCamera.swift for research notes.
 @MainActor
 class WiFiCameraManager: ObservableObject {
     @Published var isConnected = false

@@ -124,14 +124,40 @@ class SonyPtpCamera {
     }
 
     // MARK: - Live View
+    //
+    // STATUS: NOT WORKING - Needs reverse engineering
+    //
+    // Research findings (January 2026):
+    // - Sony a6700 in "PC Remote" mode uses PTP-IP only, no HTTP streaming
+    // - Older Sony cameras (pre-2020) used HTTP on port 8080 for live view
+    // - Port 60152 responds but returns 404 for all known endpoints
+    // - Port 8080 is not listening on a6700
+    //
+    // Known Sony PTP properties (from libgphoto2/gphoto research):
+    // - 0xD221: Live View Status
+    // - 0xD2C1: Autofocus
+    // - 0xD2C2: Capture
+    // - 0xD2C7: Still Image
+    // - 0xD2C8: Movie
+    //
+    // To implement live view, need to either:
+    // 1. Download Sony Camera Remote Command docs from:
+    //    https://support.d-imaging.sony.co.jp/app/cameraremotecommand/en/index.html
+    // 2. Packet capture Imaging Edge Desktop to reverse engineer the protocol
+    //
+    // References:
+    // - https://github.com/frank26080115/alpha-fairy/blob/main/doc/Camera-Reverse-Engineering.md
+    // - https://github.com/gphoto/libgphoto2/issues/978
+    // - https://github.com/erik-smit/sony-camera-api (older HTTP-based API)
 
     private var liveViewTask: Task<Void, Never>?
     private var httpStreamTask: URLSessionDataTask?
     private let cameraHost: String = "192.168.122.1"
 
-    /// Start live view streaming - tries HTTP streaming (most Sony cameras)
+    /// Start live view streaming
+    /// NOTE: Currently not working on a6700 - needs PTP-IP live view implementation
     func startLiveView() async throws -> AsyncStream<Data> {
-        print("Sony: Starting live view...")
+        print("Sony: Starting live view (experimental - may not work on newer cameras)...")
 
         return AsyncStream { continuation in
             self.liveViewTask = Task {
@@ -144,19 +170,16 @@ class SonyPtpCamera {
     private func streamLiveViewHTTP(continuation: AsyncStream<Data>.Continuation) async {
         print("Sony: Trying HTTP live view stream...")
 
-        // Common Sony live view URLs to try - port 60152 responded on a6700
+        // Sony live view URLs - the exact format found in reverse engineering
+        // Port 60152 with specific URL encoding for live view JPEG stream
         let liveViewURLs = [
-            // Port 60152 - responded with 404, try various paths
+            // Exact format from sony-camera-api research
+            "http://\(cameraHost):60152/liveview.JPG?%211234%21http%2dget%3a%2a%3aimage%2fjpeg%3a%2a%21%21%21%21%21",
+            // Simplified versions
+            "http://\(cameraHost):60152/liveview.JPG",
             "http://\(cameraHost):60152/liveview",
-            "http://\(cameraHost):60152/livestream",
-            "http://\(cameraHost):60152/stream",
-            "http://\(cameraHost):60152/video",
-            "http://\(cameraHost):60152/",
-            "http://\(cameraHost):60152/sony/liveview",
-            "http://\(cameraHost):60152/camera/liveview",
-            // Legacy ports
-            "http://\(cameraHost):8080/liveview/liveviewstream",
-            "http://\(cameraHost):10000/liveview"
+            // Legacy HTTP API port
+            "http://\(cameraHost):8080/liveview/liveviewstream"
         ]
 
         for urlString in liveViewURLs {
