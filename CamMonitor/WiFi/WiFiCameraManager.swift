@@ -132,8 +132,19 @@ class WiFiCameraManager: ObservableObject {
                         }
                     }
                 }
+
+                // Stream ended - camera likely disconnected
+                if !Task.isCancelled {
+                    Log.wifi.info("Live view stream ended unexpectedly")
+                    await MainActor.run {
+                        self.handleDisconnection()
+                    }
+                }
             } catch {
                 Log.wifi.error("Live view error: \(error)")
+                await MainActor.run {
+                    self.handleDisconnection()
+                }
             }
         }
     }

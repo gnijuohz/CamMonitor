@@ -32,22 +32,32 @@ final class PtpIpClient {
             var hasResumed = false
 
             connection?.stateUpdateHandler = { [weak self] state in
-                guard !hasResumed else { return }
-
                 switch state {
                 case .ready:
+                    guard !hasResumed else { return }
                     Log.ptp.debug("Connected to \(host):\(port)")
                     self?.isConnected = true
                     hasResumed = true
                     continuation.resume()
                 case .failed(let error):
-                    Log.ptp.error("Connection failed: \(error.localizedDescription)")
-                    self?.isConnected = false
-                    hasResumed = true
-                    continuation.resume(throwing: PtpIpError.connectionFailed(error.localizedDescription))
+                    if !hasResumed {
+                        Log.ptp.error("Connection failed: \(error.localizedDescription)")
+                        self?.isConnected = false
+                        hasResumed = true
+                        continuation.resume(throwing: PtpIpError.connectionFailed(error.localizedDescription))
+                    } else {
+                        // Connection dropped after initial connect
+                        Log.ptp.error("Connection lost: \(error.localizedDescription)")
+                        self?.isConnected = false
+                        self?.onDisconnected?()
+                    }
                 case .cancelled:
                     Log.ptp.debug("Connection cancelled")
                     self?.isConnected = false
+                    if !hasResumed {
+                        hasResumed = true
+                        continuation.resume(throwing: PtpIpError.connectionFailed("Connection cancelled"))
+                    }
                     self?.onDisconnected?()
                 default:
                     break
