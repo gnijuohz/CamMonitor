@@ -70,8 +70,6 @@ class CameraDiscovery: ObservableObject {
 
     /// Directly probe known Sony camera IPs
     private func probeKnownIPs() async {
-        Log.discovery.debug("Probing known Sony camera IPs")
-
         await withTaskGroup(of: Void.self) { group in
             for ip in knownSonyIPs {
                 group.addTask {
@@ -83,7 +81,6 @@ class CameraDiscovery: ObservableObject {
 
     /// Probe a specific IP for a Sony camera by checking if PTP-IP port is open
     private func probeIP(_ ip: String) async {
-        Log.discovery.debug("Probing \(ip):15740")
 
         // Try to connect to PTP-IP port
         let host = NWEndpoint.Host(ip)
@@ -99,7 +96,6 @@ class CameraDiscovery: ObservableObject {
 
                 switch state {
                 case .ready:
-                    Log.discovery.info("Found camera at \(ip):15740")
                     hasResumed = true
                     connection.cancel()
                     continuation.resume(returning: true)
@@ -122,10 +118,7 @@ class CameraDiscovery: ObservableObject {
             }
         }
 
-        guard found else {
-            Log.discovery.debug("No camera at \(ip)")
-            return
-        }
+        guard found else { return }
 
         // Camera found! Create entry
         let camera = DiscoveredCamera(
@@ -164,8 +157,6 @@ class CameraDiscovery: ObservableObject {
                 return
             }
 
-            Log.discovery.debug("Got dd.xml from \(ip)")
-
             await MainActor.run {
                 if let index = self.discoveredCameras.firstIndex(where: { $0.ipAddress == ip }) {
                     if let friendlyName = self.extractXMLValue(from: xml, tag: "friendlyName") {
@@ -178,7 +169,6 @@ class CameraDiscovery: ObservableObject {
             }
         } catch {
             // dd.xml not available - that's fine, we can still connect via PTP-IP
-            Log.discovery.debug("dd.xml not available at \(ip)")
         }
     }
 
@@ -205,8 +195,6 @@ class CameraDiscovery: ObservableObject {
 
         """
 
-        Log.discovery.debug("Sending M-SEARCH for Sony cameras")
-
         // Create UDP connection to multicast address
         let host = NWEndpoint.Host(ssdpAddress)
         let port = NWEndpoint.Port(rawValue: ssdpPort)!
@@ -216,11 +204,7 @@ class CameraDiscovery: ObservableObject {
 
         connection = NWConnection(host: host, port: port, using: parameters)
 
-        connection?.stateUpdateHandler = { state in
-            if case .ready = state {
-                Log.discovery.debug("UDP connection ready")
-            }
-        }
+        connection?.stateUpdateHandler = { _ in }
 
         connection?.start(queue: .global())
 
@@ -229,11 +213,7 @@ class CameraDiscovery: ObservableObject {
 
         // Send the search request
         let data = searchRequest.data(using: .utf8)!
-        connection?.send(content: data, completion: .contentProcessed { error in
-            if let error = error {
-                Log.discovery.error("Send error: \(error.localizedDescription)")
-            }
-        })
+        connection?.send(content: data, completion: .contentProcessed { _ in })
 
         // Send a few times for reliability
         for _ in 0..<2 {
@@ -244,7 +224,6 @@ class CameraDiscovery: ObservableObject {
 
     /// Listen for SSDP responses and NOTIFY messages
     private func listenForResponses() async {
-        Log.discovery.debug("Listening for SSDP responses")
 
         // Create UDP listener on SSDP port
         let parameters = NWParameters.udp
@@ -266,9 +245,7 @@ class CameraDiscovery: ObservableObject {
                     }
                 }
 
-                group.stateUpdateHandler = { state in
-                    Log.discovery.debug("Multicast group state changed")
-                }
+                group.stateUpdateHandler = { _ in }
 
                 group.start(queue: .global())
 
@@ -281,7 +258,7 @@ class CameraDiscovery: ObservableObject {
                 group.cancel()
 
             } catch {
-                Log.discovery.error("Multicast setup error: \(error.localizedDescription)")
+                // Multicast may not be available - that's okay
             }
         }
 
@@ -323,8 +300,6 @@ class CameraDiscovery: ObservableObject {
 
     /// Parse an SSDP response or NOTIFY message
     private func parseSSDP(response: String) {
-        Log.discovery.debug("Received SSDP response")
-
         // Check if it's a Sony imaging device
         guard response.contains("DigitalImaging") || response.contains("SonyImagingDevice") else {
             return
@@ -346,7 +321,6 @@ class CameraDiscovery: ObservableObject {
         guard let location = headers["LOCATION"],
               let url = URL(string: location),
               let host = url.host else {
-            Log.discovery.debug("No valid LOCATION in SSDP response")
             return
         }
 
@@ -362,8 +336,6 @@ class CameraDiscovery: ObservableObject {
             locationURL: location,
             server: server
         )
-
-        Log.discovery.info("Found camera at \(host) - \(server)")
 
         // Fetch detailed info and add to list
         Task {
@@ -402,8 +374,6 @@ class CameraDiscovery: ObservableObject {
         do {
             let (data, _) = try await URLSession.shared.data(from: url)
             if let xml = String(data: data, encoding: .utf8) {
-                Log.discovery.debug("Got dd.xml for \(camera.ipAddress)")
-
                 // Parse friendly name
                 if let friendlyName = extractXMLValue(from: xml, tag: "friendlyName") {
                     updatedCamera.friendlyName = friendlyName
@@ -412,7 +382,6 @@ class CameraDiscovery: ObservableObject {
                 // Parse HTTP live view URL (for older cameras)
                 if let liveViewURL = extractXMLValue(from: xml, tag: "X_ScalarWebAPI_LiveView_URL") {
                     updatedCamera.httpLiveViewURL = liveViewURL
-                    Log.discovery.info("Found HTTP live view URL: \(liveViewURL)")
                 }
 
                 // Get DigitalImagingDesc.xml path
@@ -425,14 +394,9 @@ class CameraDiscovery: ObservableObject {
                     if let descUrl = URL(string: descURL) {
                         let (descData, _) = try await URLSession.shared.data(from: descUrl)
                         if let descXml = String(data: descData, encoding: .utf8) {
-                            Log.discovery.debug("Got DigitalImagingDesc.xml")
-
                             // Check if SSH is required
                             if let sshSupport = extractXMLValue(from: descXml, tag: "X_SSH_Support") {
                                 updatedCamera.requiresSSH = sshSupport.lowercased() == "enable"
-                                if updatedCamera.requiresSSH {
-                                    Log.discovery.info("Camera requires SSH connection")
-                                }
                             }
 
                             // Check if pairing is required
@@ -449,7 +413,7 @@ class CameraDiscovery: ObservableObject {
                 }
             }
         } catch {
-            Log.discovery.error("Failed to fetch device info: \(error.localizedDescription)")
+            // Device info fetch failed - camera may still work via direct PTP-IP
         }
 
         return updatedCamera

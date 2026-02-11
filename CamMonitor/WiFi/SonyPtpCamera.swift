@@ -1,10 +1,18 @@
 import Foundation
 
+/// Camera shooting mode
+enum CameraMode: String {
+    case photo = "Photo"
+    case movie = "Movie"
+    case unknown = "Unknown"
+}
+
 /// Sony-specific PTP-IP camera implementation
 class SonyPtpCamera {
     private let client: PtpIpClient
     private(set) var isAuthenticated = false
     private(set) var deviceInfo: SonyDeviceInfo?
+    private(set) var currentMode: CameraMode = .unknown
 
     var onDisconnected: (() -> Void)? {
         get { client.onDisconnected }
@@ -53,64 +61,457 @@ class SonyPtpCamera {
 
     /// Perform Sony's proprietary 3-step authentication
     private func performSonyAuth() async throws {
-        Log.ptp.info("Sony: Starting authentication sequence...")
-
         // Helper to check if response is acceptable (Sony may use non-standard codes)
         func isAcceptableResponse(_ code: PtpResponseCode) -> Bool {
-            // Accept OK, undefined (0x2000), or session already open
             return code == .ok || code == .undefined || code == .sessionAlreadyOpen
         }
 
         // Step 1: SDIOConnect(1)
         let response1 = try await client.sendOperation(.sonySDIOConnect, parameters: [1, 0, 0])
         guard isAcceptableResponse(response1.responseCode) else {
-            Log.ptp.error("Sony: Auth step 1 failed with code: \(response1.responseCode)")
             throw PtpIpError.sonyAuthFailed
         }
-        Log.ptp.debug("Sony: Auth step 1 complete (response: \(response1.responseCode))")
 
         // Step 2: SDIOConnect(2)
         let response2 = try await client.sendOperation(.sonySDIOConnect, parameters: [2, 0, 0])
         guard isAcceptableResponse(response2.responseCode) else {
-            Log.ptp.error("Sony: Auth step 2 failed with code: \(response2.responseCode)")
             throw PtpIpError.sonyAuthFailed
         }
-        Log.ptp.debug("Sony: Auth step 2 complete (response: \(response2.responseCode))")
 
-        // Step 3: Get extended device info (optional, some cameras don't support it)
-        do {
-            let response = try await client.sendOperation(.sonyGetExtDeviceInfo, parameters: [])
-            Log.ptp.debug("Sony: Got extended device info (response: \(response.responseCode))")
-        } catch {
-            Log.ptp.debug("Sony: Extended device info not available: \(error)")
-        }
+        // Step 3: Get extended device info with InitiatorVersion=0x012C (300)
+        _ = try? await client.sendOperation(.sonyGetExtDeviceInfo, parameters: [0x012C])
 
         // Step 4: SDIOConnect(3) - final auth step
         let response3 = try await client.sendOperation(.sonySDIOConnect, parameters: [3, 0, 0])
         guard isAcceptableResponse(response3.responseCode) else {
-            Log.ptp.error("Sony: Auth step 3 failed with code: \(response3.responseCode)")
             throw PtpIpError.sonyAuthFailed
         }
-        Log.ptp.debug("Sony: Auth step 3 complete (response: \(response3.responseCode))")
-
-        Log.ptp.info("Sony: Authentication successful")
     }
 
     // MARK: - Device Properties
 
-    func getAllDeviceProperties() async throws -> Data? {
-        Log.ptp.debug("Sony: Getting all device properties...")
+    /// Sony device property codes
+    private enum DeviceProperty: UInt32 {
+        case exposureProgramMode = 0xD20A    // P/A/S/M etc - values >= 0x8000 indicate movie mode
+        case stillCaptureMode = 0x5013       // Standard PTP
+        case focusMode = 0xD20C
+    }
 
-        // This operation returns a large data payload
-        let response = try await client.sendOperation(.sonyGetAllDevicePropData)
+    /// Get all device properties using SDIO_GetAllExtDevicePropInfo (0x9209)
+    /// Parameter 1: 0 = get all data, 1 = get only difference
+    /// Parameter 2: Device Property Option flag
+    func getAllExtDevicePropInfo() async throws -> Data? {
+        Log.ptp.info("Calling SDIO_GetAllExtDevicePropInfo (0x9209)...")
 
-        if response.responseCode == .ok {
-            // TODO: Receive and parse data packet
-            Log.ptp.debug("Sony: Device properties request acknowledged")
-            return nil
+        let response = try await client.sendOperationWithDataResponse(
+            .sonyGetAllDevicePropData,
+            parameters: [0, 0]  // Get all data, no extended option
+        )
+
+        Log.ptp.info("Response: \(response.response.responseCode), data: \(response.data?.count ?? 0) bytes")
+
+        if response.response.responseCode == .ok, let data = response.data, data.count > 0 {
+            return data
         }
 
         return nil
+    }
+
+    /// Parse SDIDevicePropInfo Dataset Array to find a specific property's current value
+    /// Returns the current value bytes for the given property code, or nil if not found
+    func findPropertyValue(in data: Data, propertyCode: UInt16) -> Data? {
+        guard data.count >= 8 else { return nil }
+
+        // First 8 bytes: Num of Elements (UINT64, little-endian)
+        var offset = 8
+
+        while offset + 6 < data.count {
+            // Device Property Code (2 bytes)
+            let propCode = UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8)
+            offset += 2
+
+            // DataType (2 bytes)
+            let dataType = UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8)
+            offset += 2
+
+            // GetSet (1 byte)
+            offset += 1
+
+            // IsEnabled (1 byte)
+            let isEnabled = data[offset]
+            offset += 1
+
+            // Determine value size based on DataType
+            let valueSize = getValueSize(dataType: dataType)
+
+            // Factory Default Value (variable)
+            guard offset + valueSize <= data.count else { break }
+            offset += valueSize
+
+            // Current Value (variable)
+            guard offset + valueSize <= data.count else { break }
+            let currentValueStart = offset
+            offset += valueSize
+
+            // Form Flag (1 byte)
+            guard offset < data.count else { break }
+            let formFlag = data[offset]
+            offset += 1
+
+            // Skip enum values if FormFlag == 0x02 (Enumeration)
+            if formFlag == 0x02 {
+                // Skip enum data - this is complex, just skip ahead
+                guard offset + 2 <= data.count else { break }
+                let numEnums = UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8)
+                offset += 2 + Int(numEnums) * valueSize
+            }
+
+            // Check if this is the property we want
+            if propCode == propertyCode && isEnabled == 0x01 {
+                return data.subdata(in: currentValueStart..<(currentValueStart + valueSize))
+            }
+        }
+
+        return nil
+    }
+
+    /// Get value size based on PTP DataType
+    /// Returns -1 for string types (0xFFFF) which need special handling
+    private func getValueSize(dataType: UInt16) -> Int {
+        switch dataType {
+        case 0x0001: return 1  // INT8
+        case 0x0002: return 1  // UINT8
+        case 0x0003: return 2  // INT16
+        case 0x0004: return 2  // UINT16
+        case 0x0005: return 4  // INT32
+        case 0x0006: return 4  // UINT32
+        case 0x0007: return 8  // INT64
+        case 0x0008: return 8  // UINT64
+        case 0xFFFF: return -1 // String type - variable length
+        default: return 4      // Default to 4 bytes
+        }
+    }
+
+    /// Read a PTP string from data at offset, returns the string length in bytes
+    private func readPtpStringLength(from data: Data, at offset: Int) -> Int {
+        guard offset < data.count else { return 0 }
+        // PTP strings: first byte is character count, followed by UTF-16 characters (2 bytes each)
+        let charCount = Int(data[offset])
+        return 1 + charCount * 2  // 1 byte for length + characters
+    }
+
+    /// Scan raw data for a property code, verifying it looks like a real property structure
+    /// Returns the IsEnabled value (0=disabled, 1=enabled, 2=display only) or -1 if not found
+    private func scanForPropertyCodeEnabled(_ data: Data, code: UInt16) -> Int {
+        let lowByte = UInt8(code & 0xFF)
+        let highByte = UInt8((code >> 8) & 0xFF)
+
+        // Need at least 8 bytes after the code for a valid property structure
+        for i in 0..<(data.count - 9) {
+            if data[i] == lowByte && data[i + 1] == highByte {
+                // Check if this looks like a property structure:
+                // Bytes 2-3: DataType (should be 0x0001-0x0008 for standard types)
+                let dataType = UInt16(data[i + 2]) | (UInt16(data[i + 3]) << 8)
+                let isValidDataType = dataType >= 0x0001 && dataType <= 0x0008
+
+                // Byte 4: GetSet (should be 0x00 or 0x01)
+                let getSet = data[i + 4]
+                let isValidGetSet = getSet <= 0x01
+
+                // Byte 5: IsEnabled (should be 0x00, 0x01, or 0x02)
+                let isEnabled = data[i + 5]
+                let isValidEnabled = isEnabled <= 0x02
+
+                if isValidDataType && isValidGetSet && isValidEnabled {
+                    Log.ptp.info("Found 0x\(String(format: "%04X", code)) at offset \(i): enabled=\(isEnabled)")
+                    return Int(isEnabled)
+                }
+            }
+        }
+        return -1  // Not found
+    }
+
+    /// Query the camera's current mode (Photo vs Movie)
+    /// Uses SDIO_GetAllExtDevicePropInfo to get all properties and parses them properly
+    func queryMode() async -> CameraMode {
+        do {
+            guard let propData = try await getAllExtDevicePropInfo() else {
+                currentMode = .unknown
+                return .unknown
+            }
+
+            // Parse the property data to extract actual property codes and values
+            let properties = parsePropertyCodes(propData)
+
+            // Log first few property codes for debugging
+            let firstCodes = properties.prefix(10).map { String(format: "0x%04X", $0.code) }.joined(separator: ", ")
+            Log.ptp.info("First property codes: \(firstCodes)")
+
+            // Method 1: Check for Exposure Program Mode (0xD20A)
+            // Values >= 0x8000 typically indicate movie mode
+            if let exposureMode = properties.first(where: { $0.code == 0xD20A }) {
+                Log.ptp.info("ExposureProgramMode(0xD20A) value: 0x\(String(format: "%08X", exposureMode.value))")
+                if exposureMode.value >= 0x8000 {
+                    currentMode = .movie
+                    return .movie
+                } else if exposureMode.value > 0 {
+                    currentMode = .photo
+                    return .photo
+                }
+            }
+
+            // Method 1b: Check for Still Capture Mode (0x5013) and Movie Recording State (0xD21D)
+            // The one with isEnabled=1 indicates the current mode
+            let stillMode = properties.first(where: { $0.code == 0x5013 })
+            let movieState = properties.first(where: { $0.code == 0xD21D })
+
+            if let still = stillMode {
+                Log.ptp.info("StillCaptureMode(0x5013): enabled=\(still.isEnabled), value=0x\(String(format: "%08X", still.value))")
+            }
+            if let movie = movieState {
+                Log.ptp.info("MovieRecordingState(0xD21D): enabled=\(movie.isEnabled), value=0x\(String(format: "%08X", movie.value))")
+            }
+
+            // isEnabled=1 means the mode is active and controllable
+            if let still = stillMode, still.isEnabled == 1 {
+                currentMode = .photo
+                return .photo
+            }
+            if let movie = movieState, movie.isEnabled == 1 {
+                currentMode = .movie
+                return .movie
+            }
+
+            // Fallback: if StillCapture is disabled (0) but MovieRecState exists with enabled > 0
+            if let still = stillMode, let movie = movieState {
+                if still.isEnabled == 0 && movie.isEnabled > 0 {
+                    currentMode = .movie
+                    return .movie
+                }
+                if movie.isEnabled == 0 && still.isEnabled > 0 {
+                    currentMode = .photo
+                    return .photo
+                }
+            }
+
+            // Fallback: scan raw data for mode property codes with structure validation
+            let stillCaptureEnabled = scanForPropertyCodeEnabled(propData, code: 0x5013)
+            let movieRecStateEnabled = scanForPropertyCodeEnabled(propData, code: 0xD21D)
+
+            Log.ptp.info("Mode scan - StillCapture: \(stillCaptureEnabled), MovieRecState: \(movieRecStateEnabled)")
+
+            // IsEnabled values: 0=disabled, 1=enabled (active), 2=display only
+            // enabled=1 means the mode is ACTIVE and controllable
+            // enabled=2 means display only (not the current mode)
+            // enabled=0 means disabled/not available
+
+            // If StillCapture is fully enabled (=1), we're in Photo mode
+            if stillCaptureEnabled == 1 {
+                currentMode = .photo
+                return .photo
+            }
+            // If MovieRecState is fully enabled (=1), we're in Movie mode
+            if movieRecStateEnabled == 1 {
+                currentMode = .movie
+                return .movie
+            }
+            // Fallback: if StillCapture is disabled (0) but MovieRecState exists, probably Movie mode
+            if stillCaptureEnabled == 0 && movieRecStateEnabled > 0 {
+                currentMode = .movie
+                return .movie
+            }
+            // Fallback: if MovieRecState is disabled (0) but StillCapture exists, probably Photo mode
+            if movieRecStateEnabled == 0 && stillCaptureEnabled > 0 {
+                currentMode = .photo
+                return .photo
+            }
+
+            Log.ptp.info("No mode indicators found in \(properties.count) properties")
+
+        } catch {
+            Log.ptp.error("Mode query failed: \(error)")
+        }
+
+        currentMode = .unknown
+        return .unknown
+    }
+
+    /// Parsed property with code, value, and enabled state
+    private struct ParsedProperty {
+        let code: UInt16
+        let value: UInt32
+        let isEnabled: UInt8  // 0=disabled, 1=enabled, 2=display only
+    }
+
+    /// Parse property codes from SDIExtDevicePropInfo format
+    /// Format per property:
+    /// - PropertyCode (2 bytes)
+    /// - Datatype (2 bytes)
+    /// - Get/Set (1 byte)
+    /// - IsEnabled (1 byte)
+    /// - Reserved (2 bytes)
+    /// - CurrentValue (variable, based on Datatype)
+    /// - FormFlag (1 byte)
+    /// - Form data (variable, based on FormFlag)
+    private func parsePropertyCodes(_ data: Data) -> [ParsedProperty] {
+        var properties: [ParsedProperty] = []
+        guard data.count >= 8 else { return properties }
+
+        // First 8 bytes: Num of Elements (UINT64, little-endian)
+        let numElements = UInt64(data[0]) | (UInt64(data[1]) << 8) | (UInt64(data[2]) << 16) | (UInt64(data[3]) << 24)
+        Log.ptp.debug("Parsing \(numElements) properties from \(data.count) bytes")
+
+        var offset = 8
+
+        for i in 0..<min(Int(numElements), 200) {  // Limit to avoid infinite loop
+            guard offset + 8 < data.count else {
+                Log.ptp.debug("End of data at property \(i), offset \(offset)")
+                break
+            }
+
+            let startOffset = offset
+
+            // 1. Device Property Code (2 bytes)
+            let propCode = UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8)
+            offset += 2
+
+            // 2. DataType (2 bytes)
+            let dataType = UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8)
+            offset += 2
+
+            // 3. GetSet (1 byte)
+            offset += 1
+
+            // 4. IsEnabled (1 byte)
+            let isEnabled = data[offset]
+            offset += 1
+
+            // Determine value size based on DataType
+            var valueSize = getValueSize(dataType: dataType)
+            let isStringType = valueSize == -1
+
+            var currentValue: UInt32 = 0
+
+            // Handle string types specially
+            if isStringType {
+                // 5. Factory Default Value (string)
+                let defaultStrLen = readPtpStringLength(from: data, at: offset)
+                guard offset + defaultStrLen <= data.count else { break }
+                offset += defaultStrLen
+
+                // 6. Current Value (string)
+                let currentStrLen = readPtpStringLength(from: data, at: offset)
+                guard offset + currentStrLen <= data.count else { break }
+                offset += currentStrLen
+
+                // For string properties, we don't extract a numeric value
+                valueSize = 0  // For form data, strings use 0-length enum values typically
+            } else {
+                // 5. Factory Default Value (variable) - may be undefined if IsEnabled==0
+                guard offset + valueSize <= data.count else { break }
+                offset += valueSize
+
+                // 6. Current Value (variable) - may be undefined if IsEnabled==0
+                guard offset + valueSize <= data.count else { break }
+                if isEnabled != 0x00 {
+                    if valueSize >= 4 {
+                        currentValue = UInt32(data[offset]) | (UInt32(data[offset + 1]) << 8) |
+                                       (UInt32(data[offset + 2]) << 16) | (UInt32(data[offset + 3]) << 24)
+                    } else if valueSize >= 2 {
+                        currentValue = UInt32(data[offset]) | (UInt32(data[offset + 1]) << 8)
+                    } else if valueSize == 1 {
+                        currentValue = UInt32(data[offset])
+                    }
+                }
+                offset += valueSize
+            }
+
+            // 7. Form Flag (1 byte)
+            guard offset < data.count else { break }
+            let formFlag = data[offset]
+            offset += 1
+
+            // Only add if it looks like a valid property code
+            let isValidCode = (propCode >= 0x5000 && propCode <= 0x5FFF) ||
+                              (propCode >= 0xD000 && propCode <= 0xDFFF)
+            if isValidCode {
+                properties.append(ParsedProperty(code: propCode, value: currentValue, isEnabled: isEnabled))
+            }
+
+
+            // Skip form data based on FormFlag
+
+            // For string types with enumeration, skip the enum data carefully
+            if isStringType && formFlag == 0x02 {
+                // String enumerations: NumEnums (2 bytes) + array of strings
+                guard offset + 2 <= data.count else { break }
+                let numEnumsSet = Int(UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8))
+                offset += 2
+
+                // Skip each string in Set enum
+                for _ in 0..<numEnumsSet {
+                    let strLen = readPtpStringLength(from: data, at: offset)
+                    guard offset + strLen <= data.count else { break }
+                    offset += strLen
+                }
+
+                // Get/Set enum array
+                guard offset + 2 <= data.count else { break }
+                let numEnumsGetSet = Int(UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8))
+                offset += 2
+
+                for _ in 0..<numEnumsGetSet {
+                    let strLen = readPtpStringLength(from: data, at: offset)
+                    guard offset + strLen <= data.count else { break }
+                    offset += strLen
+                }
+            } else if formFlag == 0x02 {
+                // Enumeration has TWO arrays: "Set" and "Get/Set"
+
+                // Num of Enum lists (Set)
+                guard offset + 2 <= data.count else { break }
+                let numEnumsSet = Int(UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8))
+                offset += 2
+
+                // Sanity check - skip bad properties but try to continue
+                if numEnumsSet > 500 || numEnumsSet * valueSize > data.count - offset {
+                    break
+                }
+
+                let setSize = numEnumsSet * valueSize
+                offset += setSize
+
+                // Num of Enum lists (Get/Set)
+                guard offset + 2 <= data.count else { break }
+                let numEnumsGetSet = Int(UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8))
+                offset += 2
+
+                // Sanity check
+                if numEnumsGetSet > 500 || numEnumsGetSet * valueSize > data.count - offset {
+                    break
+                }
+
+                let getSetSize = numEnumsGetSet * valueSize
+                offset += getSetSize
+
+            } else if formFlag == 0x01 && !isStringType {
+                // Range: MinValue, MaxValue, StepSize (not applicable to strings)
+                let rangeSize = valueSize * 3
+                guard offset + rangeSize <= data.count else { break }
+                offset += rangeSize
+            } else if formFlag == 0x01 && isStringType {
+                // String with Range form - unusual, skip 3 strings
+                for _ in 0..<3 {
+                    let strLen = readPtpStringLength(from: data, at: offset)
+                    guard offset + strLen <= data.count else { break }
+                    offset += strLen
+                }
+            }
+            // formFlag == 0x00 means no form data
+        }
+
+        Log.ptp.debug("Parsed \(properties.count) properties")
+        return properties
     }
 
     // MARK: - Camera Control
@@ -134,46 +535,43 @@ class SonyPtpCamera {
 
     /// Take a photo
     func capturePhoto() async throws {
-        Log.wifi.info("Sony: Capturing photo...")
-
         // Half-press (focus) then full press (capture)
-        try await setControlValue(.capture, value: 1)  // Half press - AF
-        try await Task.sleep(nanoseconds: 100_000_000)  // Brief delay
-        try await setControlValue(.capture, value: 2)  // Full press - capture
+        try await sendControlDevice(.capture, value: 1)  // Half press - AF
+        try await Task.sleep(nanoseconds: 100_000_000)   // Brief delay
+        try await sendControlDevice(.capture, value: 2)  // Full press - capture
         try await Task.sleep(nanoseconds: 100_000_000)
-        try await setControlValue(.capture, value: 0)  // Release
+        try await sendControlDevice(.capture, value: 0)  // Release
     }
 
     /// Trigger autofocus
     func autofocus() async throws {
-        Log.wifi.info("Sony: Triggering autofocus...")
-        try await setControlValue(.autofocus, value: 2)  // AF-On
-        try await Task.sleep(nanoseconds: 500_000_000)   // Hold for 500ms
-        try await setControlValue(.autofocus, value: 1)  // AF-Off
+        try await sendControlDevice(.autofocus, value: 2)  // AF-On
+        try await Task.sleep(nanoseconds: 500_000_000)     // Hold for 500ms
+        try await sendControlDevice(.autofocus, value: 1)  // AF-Off
     }
 
     /// Start or stop video recording
+    /// Note: Camera must be in Movie mode (dial set to movie icon)
     func toggleRecording() async throws {
-        Log.wifi.info("Sony: Toggling recording...")
-        try await setControlValue(.movieRecord, value: 2)  // Toggle
-        try await Task.sleep(nanoseconds: 100_000_000)
-        try await setControlValue(.movieRecord, value: 1)  // Release
+        try await sendControlDevice(.movieRecord, value: 2)  // Press
+        try await Task.sleep(nanoseconds: 300_000_000)       // Hold 300ms
+        try await sendControlDevice(.movieRecord, value: 1)  // Release
     }
 
-    /// Set a control property value
-    private func setControlValue(_ property: ControlProperty, value: UInt16) async throws {
-        // Build the data payload - Sony uses little-endian UInt16
+    /// Send control command using SDIO_ControlDevice (0x9207)
+    private func sendControlDevice(_ property: ControlProperty, value: UInt16) async throws {
         var data = Data()
         data.append(contentsOf: withUnsafeBytes(of: value.littleEndian) { Array($0) })
 
         let response = try await client.sendOperationWithData(
-            .sonySetControlDeviceA,
+            .sonyControlDevice,
             data: data,
             parameters: [property.rawValue]
         )
 
         if response.responseCode != .ok && response.responseCode != .undefined {
-            Log.wifi.error("Sony: Control \(property) failed: \(response.responseCode)")
+            Log.wifi.error("Control 0x\(String(property.rawValue, radix: 16)) failed: \(response.responseCode)")
+            throw PtpIpError.operationFailed(response.responseCode)
         }
     }
 
@@ -201,31 +599,21 @@ class SonyPtpCamera {
 
     /// Check if live view is available on the camera
     func isLiveViewEnabled() async throws -> Bool {
-        // Get Live View Status property (0xD221)
         let response = try await client.sendOperationWithDataResponse(
             .getDevicePropValue,
             parameters: [0xD221]
         )
 
         if let data = response.data, !data.isEmpty {
-            // Property value is typically a single byte or UInt16
-            let status = data[0]
-            Log.ptp.debug("Sony: Live View Status = \(status) (\(status == 0x01 ? "Enabled" : "Disabled"))")
-            return status == 0x01
+            return data[0] == 0x01
         }
 
-        // If we can't read the property, assume enabled and let GetObject fail if not
-        Log.ptp.debug("Sony: Could not read Live View Status, assuming enabled")
+        // If we can't read the property, assume enabled
         return true
     }
 
     /// Start live view streaming using PTP GetObject polling
     func startLiveView() async throws -> AsyncStream<Data> {
-        Log.wifi.info("Sony: Starting live view...")
-
-        // Skip property check - go straight to polling
-        // Some cameras don't respond to GetDevicePropValue for 0xD221
-
         return AsyncStream { continuation in
             self.liveViewTask = Task {
                 await self.pollLiveViewFrames(continuation: continuation)
@@ -235,8 +623,6 @@ class SonyPtpCamera {
 
     /// Poll for live view frames using GetObject with magic handle 0xFFFFC002
     private func pollLiveViewFrames(continuation: AsyncStream<Data>.Continuation) async {
-        Log.ptp.debug("Sony: Starting PTP live view polling (handle=0xFFFFC002)...")
-
         var frameCount = 0
         var consecutiveErrors = 0
         let maxConsecutiveErrors = 50
@@ -263,15 +649,12 @@ class SonyPtpCamera {
                 }
 
                 if response.response.responseCode == .invalidObjectHandle {
-                    // Live view not available
-                    Log.ptp.debug("Sony: Live view not available (invalid handle)")
                     consecutiveErrors += 1
                     try await Task.sleep(nanoseconds: 100_000_000) // 100ms backoff
                     continue
                 }
 
                 if response.response.responseCode != .ok {
-                    Log.ptp.error("Sony: GetObject error: \(response.response.responseCode)")
                     consecutiveErrors += 1
                     try await Task.sleep(nanoseconds: 50_000_000)
                     continue
@@ -282,18 +665,11 @@ class SonyPtpCamera {
                     if let jpegData = parseLiveViewDataset(data) {
                         frameCount += 1
                         consecutiveErrors = 0
-
-                        if frameCount == 1 || frameCount % 30 == 0 {
-                            Log.wifi.debug("Sony: Live view frame \(frameCount) (\(jpegData.count) bytes)")
-                        }
-
                         continuation.yield(jpegData)
                     } else {
-                        Log.ptp.debug("Sony: Failed to parse LiveView dataset")
                         consecutiveErrors += 1
                     }
                 } else {
-                    Log.ptp.debug("Sony: No data in response")
                     consecutiveErrors += 1
                 }
 
@@ -304,27 +680,22 @@ class SonyPtpCamera {
                 }
 
             } catch {
-                Log.wifi.error("Sony: Live view error: \(error)")
                 consecutiveErrors += 1
                 try? await Task.sleep(nanoseconds: 50_000_000)
             }
         }
 
         if consecutiveErrors >= maxConsecutiveErrors {
-            Log.wifi.error("Sony: Live view stopped - too many consecutive errors")
+            Log.wifi.error("Sony: Live view stopped - too many errors")
         }
 
-        Log.wifi.info("Sony: Live view ended after \(frameCount) frames")
         continuation.finish()
     }
 
     /// Parse Sony's LiveView Dataset format
     /// Format: [4-byte offset to JPEG][4-byte JPEG size][reserved bytes][JPEG data]
     private func parseLiveViewDataset(_ data: Data) -> Data? {
-        guard data.count >= 8 else {
-            Log.ptp.debug("Sony: LiveView data too small (\(data.count) bytes)")
-            return nil
-        }
+        guard data.count >= 8 else { return nil }
 
         // Read offset to live view image (bytes 0-3, little-endian)
         let offset = UInt32(data[0]) | (UInt32(data[1]) << 8) | (UInt32(data[2]) << 16) | (UInt32(data[3]) << 24)
@@ -333,18 +704,12 @@ class SonyPtpCamera {
         let size = UInt32(data[4]) | (UInt32(data[5]) << 8) | (UInt32(data[6]) << 16) | (UInt32(data[7]) << 24)
 
         // Validate
-        if size == 0 {
-            // Size is zero means frame not ready (will get Access_Denied in response)
-            return nil
-        }
+        if size == 0 { return nil }
 
         let jpegStart = Int(offset)
         let jpegEnd = jpegStart + Int(size)
 
-        guard jpegStart >= 8, jpegEnd <= data.count else {
-            Log.ptp.debug("Sony: Invalid LiveView dataset (offset=\(offset), size=\(size), total=\(data.count))")
-            return nil
-        }
+        guard jpegStart >= 8, jpegEnd <= data.count else { return nil }
 
         let jpegData = data.subdata(in: jpegStart..<jpegEnd)
 
@@ -353,12 +718,10 @@ class SonyPtpCamera {
             return jpegData
         }
 
-        Log.ptp.debug("Sony: LiveView data doesn't start with JPEG marker")
         return nil
     }
 
     func stopLiveView() async throws {
-        Log.wifi.info("Sony: Stopping live view...")
         liveViewTask?.cancel()
         liveViewTask = nil
     }

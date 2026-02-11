@@ -1,5 +1,8 @@
 import SwiftUI
 
+// Set to true to enable demo mode for App Store screenshots
+private let demoModeEnabled = false
+
 struct ContentView: View {
     @StateObject private var cameraManager = CameraManager()
     @StateObject private var wifiManager = WiFiCameraManager()
@@ -10,11 +13,20 @@ struct ContentView: View {
     @State private var showWiFiSettings = false
     @State private var toolbarHideTask: Task<Void, Never>?
 
+    // Demo mode state
+    private var isDemoMode: Bool { demoModeEnabled }
+
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                // Video feed layer - prefer USB, fall back to WiFi
-                if cameraManager.isConnected {
+                // Video feed layer - prefer USB, fall back to WiFi, or demo mode
+                if isDemoMode {
+                    // Demo mode - show sample image for screenshots
+                    Image("SampleFrame")
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .ignoresSafeArea()
+                } else if cameraManager.isConnected {
                     // USB camera feed (preferred)
                     CameraPreviewView(cameraManager: cameraManager, settings: settings)
                         .ignoresSafeArea()
@@ -39,19 +51,25 @@ struct ContentView: View {
                 VStack {
                     HStack {
                         ConnectionStatusView(
-                            isConnected: cameraManager.isConnected || wifiManager.isConnected,
-                            isWiFi: wifiManager.isConnected && !cameraManager.isConnected
+                            isConnected: isDemoMode || cameraManager.isConnected || wifiManager.isConnected,
+                            isWiFi: isDemoMode || (wifiManager.isConnected && !cameraManager.isConnected)
                         )
                         .padding(.leading, 20)
                         .padding(.top, 20)
 
                         Spacer()
 
-                        // Live view stats (WiFi only)
-                        if wifiManager.isConnected && !cameraManager.isConnected && settings.showLiveViewStats {
-                            LiveViewStatsView(wifiManager: wifiManager)
-                                .padding(.trailing, 20)
-                                .padding(.top, 20)
+                        // Live view stats (WiFi or demo mode)
+                        if (isDemoMode || (wifiManager.isConnected && !cameraManager.isConnected)) && settings.showLiveViewStats {
+                            if isDemoMode {
+                                DemoStatsView()
+                                    .padding(.trailing, 20)
+                                    .padding(.top, 20)
+                            } else {
+                                LiveViewStatsView(wifiManager: wifiManager)
+                                    .padding(.trailing, 20)
+                                    .padding(.top, 20)
+                            }
                         }
                     }
                     Spacer()
@@ -66,8 +84,8 @@ struct ContentView: View {
                     )
                 }
 
-                // Camera control overlay (WiFi only)
-                if wifiManager.isConnected && !cameraManager.isConnected {
+                // Camera control overlay (WiFi or demo mode)
+                if isDemoMode || (wifiManager.isConnected && !cameraManager.isConnected) {
                     CameraControlOverlay(wifiManager: wifiManager)
                 }
 
@@ -84,17 +102,21 @@ struct ContentView: View {
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
 
-                // No camera message
-                if !cameraManager.isConnected && !wifiManager.isConnected {
+                // No camera message (hidden in demo mode)
+                if !isDemoMode && !cameraManager.isConnected && !wifiManager.isConnected {
                     NoCameraView(onWiFiTapped: { showWiFiSettings = true })
                 }
             }
-            .onTapGesture {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    showToolbar.toggle()
-                }
-                scheduleToolbarHide()
-            }
+            .background(
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            showToolbar.toggle()
+                        }
+                        scheduleToolbarHide()
+                    }
+            )
         }
         .sheet(isPresented: $showSettings) {
             SettingsView(settings: settings)
@@ -165,6 +187,22 @@ struct LiveViewStatsView: View {
 
             // FPS
             Text("\(Int(wifiManager.currentFPS)) fps")
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Color.black.opacity(0.5))
+        .cornerRadius(4)
+    }
+}
+
+struct DemoStatsView: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("1920x1280")
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+            Text("30 fps")
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
         }
         .foregroundColor(.white)
@@ -248,7 +286,7 @@ struct CameraControlOverlay: View {
             HStack {
                 Spacer()
 
-                // Control buttons
+                // Control buttons based on camera mode
                 HStack(spacing: 20) {
                     // Autofocus button
                     CameraControlButton(
@@ -263,25 +301,24 @@ struct CameraControlOverlay: View {
                         }
                     }
 
-                    // Capture button (large, centered)
-                    CaptureButton(isCapturing: isCapturing) {
-                        Task {
-                            isCapturing = true
-                            await wifiManager.capturePhoto()
-                            isCapturing = false
+                    // Photo mode or unknown: Show capture button
+                    if wifiManager.cameraMode == .photo || wifiManager.cameraMode == .unknown {
+                        CaptureButton(isCapturing: isCapturing) {
+                            Task {
+                                isCapturing = true
+                                await wifiManager.capturePhoto()
+                                isCapturing = false
+                            }
                         }
                     }
 
-                    // Record button
-                    CameraControlButton(
-                        icon: isRecording ? "stop.fill" : "record.circle",
-                        label: isRecording ? "Stop" : "Rec",
-                        isActive: isRecording,
-                        activeColor: .red
-                    ) {
-                        Task {
-                            await wifiManager.toggleRecording()
-                            isRecording.toggle()
+                    // Movie mode or unknown: Show record button
+                    if wifiManager.cameraMode == .movie || wifiManager.cameraMode == .unknown {
+                        RecordButton(isRecording: isRecording) {
+                            Task {
+                                await wifiManager.toggleRecording()
+                                isRecording.toggle()
+                            }
                         }
                     }
                 }
@@ -304,6 +341,7 @@ struct CameraControlButton: View {
     let label: String
     var isActive: Bool = false
     var activeColor: Color = .blue
+    var disableWhenActive: Bool = true  // Allow override for toggle buttons like Record
 
     let action: () -> Void
 
@@ -319,7 +357,7 @@ struct CameraControlButton: View {
             }
             .frame(width: 50, height: 50)
         }
-        .disabled(isActive)
+        .disabled(disableWhenActive && isActive)
     }
 }
 
@@ -340,6 +378,33 @@ struct CaptureButton: View {
             }
         }
         .disabled(isCapturing)
+    }
+}
+
+struct RecordButton: View {
+    var isRecording: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Circle()
+                    .stroke(isRecording ? Color.red : Color.white, lineWidth: 3)
+                    .frame(width: 70, height: 70)
+
+                if isRecording {
+                    // Stop icon (rounded square)
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color.red)
+                        .frame(width: 28, height: 28)
+                } else {
+                    // Record icon (red circle)
+                    Circle()
+                        .fill(Color.red)
+                        .frame(width: 58, height: 58)
+                }
+            }
+        }
     }
 }
 

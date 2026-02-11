@@ -20,6 +20,9 @@ class WiFiCameraManager: ObservableObject {
     @Published var frameResolution: CGSize = .zero
     @Published var frameCount: Int = 0
 
+    // Camera mode (Photo vs Movie)
+    @Published var cameraMode: CameraMode = .unknown
+
     private var camera: SonyPtpCamera?
     private var liveViewTask: Task<Void, Never>?
 
@@ -60,8 +63,12 @@ class WiFiCameraManager: ObservableObject {
             self.isConnecting = false
             self.lastConnectedIP = cameraIP
 
-            // Start live view
+            // Start live view first
             await startLiveView()
+
+            // Then detect camera mode (after live view is running)
+            self.cameraMode = await sonyCamera.queryMode()
+            Log.wifi.info("Camera mode: \(self.cameraMode.rawValue)")
 
         } catch {
             Log.wifi.error("Connection failed: \(error)")
@@ -197,6 +204,13 @@ class WiFiCameraManager: ObservableObject {
         } catch {
             Log.wifi.error("Toggle recording failed: \(error)")
         }
+    }
+
+    /// Refresh the camera mode (call if user changes camera dial)
+    func refreshMode() async {
+        guard let camera = camera, isConnected else { return }
+        cameraMode = await camera.queryMode()
+        Log.wifi.debug("Camera mode refreshed: \(self.cameraMode.rawValue)")
     }
 }
 

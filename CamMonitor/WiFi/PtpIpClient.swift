@@ -12,6 +12,9 @@ final class PtpIpClient {
     private var transactionID: UInt32 = 0
     private let guid = UUID()
 
+    /// Serial operation lock to prevent concurrent PTP commands
+    private let operationLock = AsyncLock()
+
     var onDisconnected: (() -> Void)?
     var onEvent: ((PtpIpPacket) -> Void)?
 
@@ -86,7 +89,6 @@ final class PtpIpClient {
         }
 
         let data = packet.serialize()
-        Log.ptp.debug("TX: \(packet.packetType) (\(data.count) bytes)")
 
         return try await withCheckedThrowingContinuation { continuation in
             connection.send(content: data, completion: .contentProcessed { error in
@@ -119,7 +121,6 @@ final class PtpIpClient {
             throw PtpIpError.invalidPacket
         }
 
-        Log.ptp.debug("RX: \(packet.packetType) (\(fullData.count) bytes)")
         return packet
     }
 
@@ -262,6 +263,12 @@ final class PtpIpClient {
     }
 
     func sendOperation(_ opCode: PtpOperationCode, parameters: [UInt32] = []) async throws -> PtpOperationResponse {
+        try await operationLock.withLock {
+            try await sendOperationUnlocked(opCode, parameters: parameters)
+        }
+    }
+
+    private func sendOperationUnlocked(_ opCode: PtpOperationCode, parameters: [UInt32] = []) async throws -> PtpOperationResponse {
         let request = PtpOperationRequest(
             operationCode: opCode,
             transactionID: nextTransactionID(),
@@ -309,6 +316,12 @@ final class PtpIpClient {
     }
 
     func sendOperationWithData(_ opCode: PtpOperationCode, data: Data, parameters: [UInt32] = []) async throws -> PtpOperationResponse {
+        try await operationLock.withLock {
+            try await sendOperationWithDataUnlocked(opCode, data: data, parameters: parameters)
+        }
+    }
+
+    private func sendOperationWithDataUnlocked(_ opCode: PtpOperationCode, data: Data, parameters: [UInt32] = []) async throws -> PtpOperationResponse {
         let txnID = nextTransactionID()
 
         let request = PtpOperationRequest(
@@ -346,6 +359,12 @@ final class PtpIpClient {
     }
 
     func sendOperationWithDataResponse(_ opCode: PtpOperationCode, parameters: [UInt32] = []) async throws -> OperationDataResponse {
+        try await operationLock.withLock {
+            try await sendOperationWithDataResponseUnlocked(opCode, parameters: parameters)
+        }
+    }
+
+    private func sendOperationWithDataResponseUnlocked(_ opCode: PtpOperationCode, parameters: [UInt32] = []) async throws -> OperationDataResponse {
         let request = PtpOperationRequest(
             operationCode: opCode,
             transactionID: nextTransactionID(),
@@ -394,12 +413,16 @@ final class PtpIpClient {
         return OperationDataResponse(response: response, data: collectedData)
     }
 
+    /// Open session using standard PTP OpenSession (0x1002)
+    /// The SDIO_Connect sequence after this enables remote control
     func openSession() async throws {
+        // Use standard OpenSession (0x1002) as shown in the Connect diagram
         let response = try await sendOperation(.openSession, parameters: [1])
         guard response.responseCode == .ok || response.responseCode == .sessionAlreadyOpen else {
+            Log.ptp.error("OpenSession failed: \(response.responseCode)")
             throw PtpIpError.operationFailed(response.responseCode)
         }
-        Log.ptp.debug("Session opened")
+        Log.ptp.info("Session opened")
     }
 
     func closeSession() async throws {
@@ -444,6 +467,44 @@ enum PtpIpError: Error, LocalizedError {
             return "Camera authentication failed"
         case .timeout:
             return "Connection timed out"
+        }
+    }
+}
+
+// MARK: - Async Lock
+
+/// Simple async lock to serialize operations using an actor
+actor AsyncLock {
+    private var isLocked = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    private func acquireLock() async {
+        if isLocked {
+            await withCheckedContinuation { continuation in
+                waiters.append(continuation)
+            }
+        }
+        isLocked = true
+    }
+
+    private func releaseLock() {
+        isLocked = false
+        if !waiters.isEmpty {
+            let next = waiters.removeFirst()
+            isLocked = true
+            next.resume()
+        }
+    }
+
+    func withLock<T>(_ operation: () async throws -> T) async rethrows -> T {
+        await acquireLock()
+        do {
+            let result = try await operation()
+            releaseLock()
+            return result
+        } catch {
+            releaseLock()
+            throw error
         }
     }
 }

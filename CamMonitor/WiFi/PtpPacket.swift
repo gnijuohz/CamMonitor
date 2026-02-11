@@ -64,14 +64,12 @@ enum PtpOperationCode: UInt16 {
     case sonyGetExtDeviceInfo = 0x9202
     case sonyGetDevicePropDesc = 0x9203
     case sonyGetDevicePropValue = 0x9204
-    case sonySetControlDeviceA = 0x9205  // For AF, capture controls
+    case sonySetExtDevicePropValue = 0x9205  // Set a DevicePropValue for a device property
     case sonyGetControlDeviceDesc = 0x9206
-    case sonySetControlDeviceB = 0x9207  // Alternative control method
+    case sonyControlDevice = 0x9207  // SDIO_ControlDevice - for control codes like 0xD2C8
     case sonyGetAllDevicePropData = 0x9209
-
-    // Sony live view operations (may vary by model)
-    case sonyGetLiveViewInfo = 0x920A
-    case sonyGetLiveViewData = 0x920B
+    case sonyGetAllExtDevicePropInfo = 0x920A  // SDIO_GetAllExtDevicePropInfo - get all properties
+    case sonyOpenSession = 0x9210  // SDIO_OpenSession - Open Session with Function Mode
 }
 
 // MARK: - PTP Response Codes
