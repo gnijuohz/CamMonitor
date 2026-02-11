@@ -23,6 +23,9 @@ class WiFiCameraManager: ObservableObject {
     // Camera mode (Photo vs Movie)
     @Published var cameraMode: CameraMode = .unknown
 
+    // Exposure settings (Shutter, Aperture, ISO, WB, EV)
+    @Published var exposureSettings: ExposureSettings?
+
     private var camera: SonyPtpCamera?
     private var liveViewTask: Task<Void, Never>?
 
@@ -64,6 +67,12 @@ class WiFiCameraManager: ObservableObject {
                 }
             }
 
+            sonyCamera.onExposureSettingsChanged = { [weak self] settings in
+                Task { @MainActor in
+                    self?.exposureSettings = settings
+                }
+            }
+
             try await sonyCamera.connect(to: cameraIP)
 
             self.camera = sonyCamera
@@ -77,6 +86,10 @@ class WiFiCameraManager: ObservableObject {
             // Then detect camera mode (after live view is running)
             self.cameraMode = await sonyCamera.queryMode()
             Log.wifi.info("Camera mode: \(self.cameraMode.rawValue)")
+
+            // Query initial exposure settings
+            self.exposureSettings = await sonyCamera.queryExposureSettings()
+            Log.wifi.info("Exposure settings loaded")
 
         } catch {
             Log.wifi.error("Connection failed: \(error)")
@@ -219,6 +232,18 @@ class WiFiCameraManager: ObservableObject {
         guard let camera = camera, isConnected else { return }
         cameraMode = await camera.queryMode()
         Log.wifi.debug("Camera mode refreshed: \(self.cameraMode.rawValue)")
+    }
+
+    /// Set a camera property (e.g., shutter speed, aperture, ISO)
+    func setProperty(code: UInt16, value: UInt32) async {
+        guard let camera = camera, isConnected else { return }
+
+        do {
+            try await camera.setDeviceProperty(code: code, value: value)
+            // Settings will update via event callback
+        } catch {
+            Log.wifi.error("Failed to set property 0x\(String(format: "%04X", code)): \(error)")
+        }
     }
 }
 

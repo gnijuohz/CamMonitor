@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 77;
+	objectVersion = 63;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -17,6 +17,7 @@
 		37B3A4A08B06C091DA6BB846 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BBE7C6258745F941C49B48C /* SettingsView.swift */; };
 		7C03FD37F2CB39710BE144F9 /* CameraManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C5098E4FDCB89EB40010CC9 /* CameraManager.swift */; };
 		8B9C292D849DD1BF59D1D8C4 /* FramingGuideOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC5AD51C39FCC198FEB5466B /* FramingGuideOverlay.swift */; };
+		CA5E7B1A2D3F8C9E1B4A6F72 /* CameraSettingsOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA8F3C2B5E6A7D9F0C1B4E83 /* CameraSettingsOverlay.swift */; };
 		9223A24DD00EFC169A756AC5 /* PtpIpClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51AFA052EF560F13F1D46EA7 /* PtpIpClient.swift */; };
 		959520E17C35F5DD17CC388D /* SonyPtpCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2199D64F0B2E92F112A5E06D /* SonyPtpCamera.swift */; };
 		9E5129693B6D5EBBD6960ADD /* PtpPacket.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D0E497BBFBCCC3BB6A9581A /* PtpPacket.swift */; };
@@ -36,7 +37,7 @@
 		1482CEECF7BEB6F76744D913 /* Shaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Shaders.metal; sourceTree = "<group>"; };
 		1D0E497BBFBCCC3BB6A9581A /* PtpPacket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PtpPacket.swift; sourceTree = "<group>"; };
 		2199D64F0B2E92F112A5E06D /* SonyPtpCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SonyPtpCamera.swift; sourceTree = "<group>"; };
-		22C6175763934DC24F272B95 /* CamMonitor.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CamMonitor.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		22C6175763934DC24F272B95 /* CamMonitor.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CamMonitor.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2BBE7C6258745F941C49B48C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		4C5098E4FDCB89EB40010CC9 /* CameraManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraManager.swift; sourceTree = "<group>"; };
 		5135017A94BD317C253BB406 /* MetalRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalRenderer.swift; sourceTree = "<group>"; };
@@ -48,6 +49,7 @@
 		A870E3C1C3875C9EEF875BFC /* CameraDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraDiscovery.swift; sourceTree = "<group>"; };
 		B47DFB19FF91348842EB5D1A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		CC5AD51C39FCC198FEB5466B /* FramingGuideOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FramingGuideOverlay.swift; sourceTree = "<group>"; };
+		DA8F3C2B5E6A7D9F0C1B4E83 /* CameraSettingsOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSettingsOverlay.swift; sourceTree = "<group>"; };
 		ECFEC3C7FCF56FECBF9AFBA4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F094D0534AE48735F614B795 /* HistogramOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistogramOverlay.swift; sourceTree = "<group>"; };
 		F7E2DB6784918E749528DE14 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
@@ -124,6 +126,7 @@
 		BDCFF6AB140FADC1F490FA40 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				DA8F3C2B5E6A7D9F0C1B4E83 /* CameraSettingsOverlay.swift */,
 				CC5AD51C39FCC198FEB5466B /* FramingGuideOverlay.swift */,
 				F094D0534AE48735F614B795 /* HistogramOverlay.swift */,
 				733623788AA0EBCDF8C18833 /* LoupeView.swift */,
@@ -203,7 +206,6 @@
 			);
 			mainGroup = 39D5EC92EFBCD93B19080C0F;
 			minimizedProjectReferenceProxies = 1;
-			preferredProjectObjectVersion = 77;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -231,6 +233,7 @@
 				FBEB5E9706B84F23AB1D4D51 /* AppSettings.swift in Sources */,
 				09DBF123F88F2667E3BDC8AC /* CamMonitorApp.swift in Sources */,
 				E1008DCEAE5551FB857FAF24 /* CameraDiscovery.swift in Sources */,
+				CA5E7B1A2D3F8C9E1B4A6F72 /* CameraSettingsOverlay.swift in Sources */,
 				7C03FD37F2CB39710BE144F9 /* CameraManager.swift in Sources */,
 				2A8BA08CE403D3C04F4E3FE6 /* CameraPreviewView.swift in Sources */,
 				2F82D36BFD5D3B5BFF321B79 /* ContentView.swift in Sources */,
@@ -258,6 +261,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = S3GG6B9SBF;
 				INFOPLIST_FILE = CamMonitor/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = CamMonitor;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -277,6 +281,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = S3GG6B9SBF;
 				INFOPLIST_FILE = CamMonitor/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = CamMonitor;
 				LD_RUNPATH_SEARCH_PATHS = (

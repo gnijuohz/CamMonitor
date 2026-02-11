@@ -7,12 +7,134 @@ enum CameraMode: String {
     case unknown = "Unknown"
 }
 
+// MARK: - Exposure Settings
+
+/// A single camera setting with current value and allowed values
+struct CameraSetting {
+    let code: UInt16
+    let current: UInt32
+    let allowedValues: [UInt32]
+    let isEnabled: Bool
+
+    /// Display string for the current value
+    var displayString: String {
+        return CameraSetting.formatValue(current, forProperty: code)
+    }
+
+    /// Get index of current value in allowed values
+    var currentIndex: Int? {
+        allowedValues.firstIndex(of: current)
+    }
+
+    /// Format a raw value for display based on property type
+    static func formatValue(_ value: UInt32, forProperty code: UInt16) -> String {
+        switch code {
+        case 0xD20D: // Shutter Speed
+            return formatShutterSpeed(value)
+        case 0xD20F: // Aperture
+            return formatAperture(value)
+        case 0xD211: // ISO
+            return formatISO(value)
+        case 0x5005: // White Balance
+            return formatWhiteBalance(value)
+        case 0x5010, 0xD200: // Exposure Compensation
+            return formatExposureComp(value)
+        default:
+            return "\(value)"
+        }
+    }
+
+    private static func formatShutterSpeed(_ value: UInt32) -> String {
+        // Sony encodes shutter as: value / 65536 gives the denominator for 1/x
+        // Or for long exposures, direct value in some encoding
+        if value == 0 { return "--" }
+
+        // Common Sony encoding: high word is numerator hint, low word is value
+        let lowWord = value & 0xFFFF
+        let highWord = (value >> 16) & 0xFFFF
+
+        if highWord == 1 && lowWord > 0 {
+            // Format as 1/x
+            return "1/\(lowWord)"
+        } else if lowWord > 0 && lowWord <= 30 {
+            // Whole seconds
+            return "\(lowWord)\""
+        } else {
+            // Fallback: try to interpret as 1/x
+            if value >= 100 {
+                return "1/\(value)"
+            }
+            return "\(value)"
+        }
+    }
+
+    private static func formatAperture(_ value: UInt32) -> String {
+        // Sony encodes F-number × 100 (e.g., F2.8 = 280)
+        if value == 0 { return "--" }
+        let fNumber = Double(value) / 100.0
+        if fNumber == floor(fNumber) {
+            return "F\(Int(fNumber))"
+        }
+        return String(format: "F%.1f", fNumber)
+    }
+
+    private static func formatISO(_ value: UInt32) -> String {
+        if value == 0 || value == 0xFFFFFF { return "AUTO" }
+        // Sony stores ISO directly or with flags
+        let iso = value & 0xFFFFFF
+        if iso > 0 && iso < 1000000 {
+            return "\(iso)"
+        }
+        return "AUTO"
+    }
+
+    private static func formatWhiteBalance(_ value: UInt32) -> String {
+        switch value {
+        case 0x0001: return "Manual"
+        case 0x0002: return "Auto"
+        case 0x0004: return "Daylight"
+        case 0x0005: return "Fluorescent"
+        case 0x0006: return "Tungsten"
+        case 0x0007: return "Flash"
+        case 0x8001: return "Cloudy"
+        case 0x8010: return "Shade"
+        case 0x8011: return "C.Temp"
+        case 0x8012: return "Custom1"
+        case 0x8013: return "Custom2"
+        case 0x8014: return "Custom3"
+        default: return "AWB"
+        }
+    }
+
+    private static func formatExposureComp(_ value: UInt32) -> String {
+        // Signed value in milli-EV or similar encoding
+        // Sony often uses value / 1000 for EV steps
+        if value == 0 { return "±0" }
+        let signed = Int32(bitPattern: value)
+        let ev = Double(signed) / 1000.0
+        if ev > 0 {
+            return String(format: "+%.1f", ev)
+        }
+        return String(format: "%.1f", ev)
+    }
+}
+
+/// Collection of current exposure-related settings
+struct ExposureSettings {
+    var shutterSpeed: CameraSetting?
+    var aperture: CameraSetting?
+    var iso: CameraSetting?
+    var whiteBalance: CameraSetting?
+    var exposureComp: CameraSetting?
+}
+
 /// Sony-specific PTP-IP camera implementation
 class SonyPtpCamera {
     private let client: PtpIpClient
     private(set) var isAuthenticated = false
     private(set) var deviceInfo: SonyDeviceInfo?
     private(set) var currentMode: CameraMode = .unknown
+    private(set) var exposureSettings: ExposureSettings?
 
     var onDisconnected: (() -> Void)? {
         get { client.onDisconnected }
@@ -21,6 +143,9 @@ class SonyPtpCamera {
 
     /// Called when camera mode changes (Photo <-> Movie)
     var onModeChanged: ((CameraMode) -> Void)?
+
+    /// Called when exposure settings change
+    var onExposureSettingsChanged: ((ExposureSettings) -> Void)?
 
     init() {
         self.client = PtpIpClient()
@@ -34,16 +159,24 @@ class SonyPtpCamera {
 
             Log.ptp.debug("Event received: \(event.eventCode)")
 
-            // Check if this event might affect camera mode
+            // Check if this event might affect camera mode or settings
             if event.isPropertyChange {
-                Log.ptp.info("Property change event - checking mode")
+                Log.ptp.debug("Property change event - refreshing")
                 Task {
+                    // Capture old mode BEFORE queryMode() updates it
+                    let oldMode = self.currentMode
                     let newMode = await self.queryMode()
-                    if newMode != self.currentMode {
-                        Log.ptp.info("Mode changed: \(self.currentMode.rawValue) -> \(newMode.rawValue)")
-                        self.currentMode = newMode
+                    if newMode != oldMode {
+                        Log.ptp.info("Mode changed: \(oldMode.rawValue) -> \(newMode.rawValue)")
                         await MainActor.run {
                             self.onModeChanged?(newMode)
+                        }
+                    }
+
+                    // Also refresh exposure settings
+                    if let settings = await self.queryExposureSettings() {
+                        await MainActor.run {
+                            self.onExposureSettingsChanged?(settings)
                         }
                     }
                 }
@@ -319,10 +452,12 @@ class SonyPtpCamera {
             // Fallback: if StillCapture is disabled (0) but MovieRecState exists with enabled > 0
             if let still = stillMode, let movie = movieState {
                 if still.isEnabled == 0 && movie.isEnabled > 0 {
+                    Log.ptp.info("Mode detected: Movie (StillCapture disabled, MovieRecState enabled)")
                     currentMode = .movie
                     return .movie
                 }
                 if movie.isEnabled == 0 && still.isEnabled > 0 {
+                    Log.ptp.info("Mode detected: Photo (MovieRecState disabled, StillCapture enabled)")
                     currentMode = .photo
                     return .photo
                 }
@@ -368,6 +503,253 @@ class SonyPtpCamera {
 
         currentMode = .unknown
         return .unknown
+    }
+
+    // MARK: - Exposure Settings
+
+    /// Property codes for exposure settings
+    private enum ExposureProperty: UInt16 {
+        case shutterSpeed = 0xD20D
+        case aperture = 0xD20F
+        case iso = 0xD211
+        case whiteBalance = 0x5005
+        case exposureComp = 0x5010
+    }
+
+    /// Query current exposure settings from camera
+    func queryExposureSettings() async -> ExposureSettings? {
+        do {
+            guard let propData = try await getAllExtDevicePropInfo() else {
+                return nil
+            }
+
+            let fullProperties = parsePropertiesWithEnums(propData)
+
+            var settings = ExposureSettings()
+
+            // Extract each exposure setting
+            if let prop = fullProperties.first(where: { $0.code == ExposureProperty.shutterSpeed.rawValue }) {
+                settings.shutterSpeed = CameraSetting(
+                    code: prop.code,
+                    current: prop.value,
+                    allowedValues: prop.allowedValues,
+                    isEnabled: prop.isEnabled == 1
+                )
+            }
+
+            if let prop = fullProperties.first(where: { $0.code == ExposureProperty.aperture.rawValue }) {
+                settings.aperture = CameraSetting(
+                    code: prop.code,
+                    current: prop.value,
+                    allowedValues: prop.allowedValues,
+                    isEnabled: prop.isEnabled == 1
+                )
+            }
+
+            if let prop = fullProperties.first(where: { $0.code == ExposureProperty.iso.rawValue }) {
+                settings.iso = CameraSetting(
+                    code: prop.code,
+                    current: prop.value,
+                    allowedValues: prop.allowedValues,
+                    isEnabled: prop.isEnabled == 1
+                )
+            }
+
+            if let prop = fullProperties.first(where: { $0.code == ExposureProperty.whiteBalance.rawValue }) {
+                settings.whiteBalance = CameraSetting(
+                    code: prop.code,
+                    current: prop.value,
+                    allowedValues: prop.allowedValues,
+                    isEnabled: prop.isEnabled == 1
+                )
+            }
+
+            if let prop = fullProperties.first(where: { $0.code == ExposureProperty.exposureComp.rawValue }) {
+                settings.exposureComp = CameraSetting(
+                    code: prop.code,
+                    current: prop.value,
+                    allowedValues: prop.allowedValues,
+                    isEnabled: prop.isEnabled == 1
+                )
+            }
+
+            exposureSettings = settings
+            return settings
+
+        } catch {
+            Log.ptp.error("Failed to query exposure settings: \(error)")
+            return nil
+        }
+    }
+
+    /// Set a device property value
+    func setDeviceProperty(code: UInt16, value: UInt32) async throws {
+        // Use SDIO_SetExtDevicePropValue (0x9205)
+        // Parameter 1: Property code
+        // Data: New value (size depends on property type, usually 4 bytes)
+        var data = Data()
+        data.append(contentsOf: withUnsafeBytes(of: value.littleEndian) { Array($0) })
+
+        let response = try await client.sendOperationWithData(
+            .sonySetExtDevicePropValue,
+            data: data,
+            parameters: [UInt32(code)]
+        )
+
+        if response.responseCode != .ok && response.responseCode != .undefined {
+            Log.ptp.error("SetDeviceProp 0x\(String(format: "%04X", code)) failed: \(response.responseCode)")
+            throw PtpIpError.operationFailed(response.responseCode)
+        }
+
+        Log.ptp.info("Set property 0x\(String(format: "%04X", code)) = \(value)")
+    }
+
+    /// Parsed property with code, value, enabled state, AND allowed values
+    private struct FullParsedProperty {
+        let code: UInt16
+        let value: UInt32
+        let isEnabled: UInt8
+        let allowedValues: [UInt32]
+    }
+
+    /// Parse properties including their enum (allowed) values
+    private func parsePropertiesWithEnums(_ data: Data) -> [FullParsedProperty] {
+        var properties: [FullParsedProperty] = []
+        guard data.count >= 8 else { return properties }
+
+        var offset = 8 // Skip Num of Elements header
+
+        while offset + 8 < data.count && properties.count < 400 {
+            // 1. Property Code (2 bytes)
+            let propCode = UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8)
+            offset += 2
+
+            // 2. DataType (2 bytes)
+            let dataType = UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8)
+            offset += 2
+
+            // 3. GetSet (1 byte)
+            offset += 1
+
+            // 4. IsEnabled (1 byte)
+            let isEnabled = data[offset]
+            offset += 1
+
+            // Determine value size
+            var valueSize = getValueSize(dataType: dataType)
+            let isStringType = valueSize == -1
+
+            var currentValue: UInt32 = 0
+            var allowedValues: [UInt32] = []
+
+            if isStringType {
+                // Skip string types for now - exposure settings are numeric
+                let defaultStrLen = readPtpStringLength(from: data, at: offset)
+                guard offset + defaultStrLen <= data.count else { break }
+                offset += defaultStrLen
+
+                let currentStrLen = readPtpStringLength(from: data, at: offset)
+                guard offset + currentStrLen <= data.count else { break }
+                offset += currentStrLen
+
+                valueSize = 0
+            } else {
+                // 5. Factory Default Value
+                guard offset + valueSize <= data.count else { break }
+                offset += valueSize
+
+                // 6. Current Value
+                guard offset + valueSize <= data.count else { break }
+                if valueSize >= 4 {
+                    currentValue = UInt32(data[offset]) | (UInt32(data[offset + 1]) << 8) |
+                                   (UInt32(data[offset + 2]) << 16) | (UInt32(data[offset + 3]) << 24)
+                } else if valueSize >= 2 {
+                    currentValue = UInt32(UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8))
+                } else if valueSize == 1 {
+                    currentValue = UInt32(data[offset])
+                }
+                offset += valueSize
+            }
+
+            // 7. Form Flag (1 byte)
+            guard offset < data.count else { break }
+            let formFlag = data[offset]
+            offset += 1
+
+            // Extract enum values if formFlag == 0x02
+            if formFlag == 0x02 && !isStringType && valueSize > 0 {
+                // First enum array (Set values)
+                guard offset + 2 <= data.count else { break }
+                let numEnumsSet = Int(UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8))
+                offset += 2
+
+                if numEnumsSet > 0 && numEnumsSet < 500 && offset + numEnumsSet * valueSize <= data.count {
+                    // Skip Set enum array - we want Get/Set array
+                    offset += numEnumsSet * valueSize
+                }
+
+                // Second enum array (Get/Set values - these are the ones we can set)
+                guard offset + 2 <= data.count else { break }
+                let numEnumsGetSet = Int(UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8))
+                offset += 2
+
+                if numEnumsGetSet > 0 && numEnumsGetSet < 500 && offset + numEnumsGetSet * valueSize <= data.count {
+                    for i in 0..<numEnumsGetSet {
+                        let enumOffset = offset + i * valueSize
+                        var enumValue: UInt32 = 0
+                        if valueSize >= 4 {
+                            enumValue = UInt32(data[enumOffset]) | (UInt32(data[enumOffset + 1]) << 8) |
+                                        (UInt32(data[enumOffset + 2]) << 16) | (UInt32(data[enumOffset + 3]) << 24)
+                        } else if valueSize >= 2 {
+                            enumValue = UInt32(UInt16(data[enumOffset]) | (UInt16(data[enumOffset + 1]) << 8))
+                        } else if valueSize == 1 {
+                            enumValue = UInt32(data[enumOffset])
+                        }
+                        allowedValues.append(enumValue)
+                    }
+                    offset += numEnumsGetSet * valueSize
+                }
+            } else if formFlag == 0x02 && isStringType {
+                // String enums - skip them
+                guard offset + 2 <= data.count else { break }
+                let numEnumsSet = Int(UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8))
+                offset += 2
+                for _ in 0..<numEnumsSet {
+                    let strLen = readPtpStringLength(from: data, at: offset)
+                    guard offset + strLen <= data.count else { break }
+                    offset += strLen
+                }
+                guard offset + 2 <= data.count else { break }
+                let numEnumsGetSet = Int(UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8))
+                offset += 2
+                for _ in 0..<numEnumsGetSet {
+                    let strLen = readPtpStringLength(from: data, at: offset)
+                    guard offset + strLen <= data.count else { break }
+                    offset += strLen
+                }
+            } else if formFlag == 0x01 && !isStringType {
+                // Range form - skip
+                offset += valueSize * 3
+            }
+
+            // Only add exposure-related properties
+            let isExposureProp = propCode == ExposureProperty.shutterSpeed.rawValue ||
+                                  propCode == ExposureProperty.aperture.rawValue ||
+                                  propCode == ExposureProperty.iso.rawValue ||
+                                  propCode == ExposureProperty.whiteBalance.rawValue ||
+                                  propCode == ExposureProperty.exposureComp.rawValue
+
+            if isExposureProp {
+                properties.append(FullParsedProperty(
+                    code: propCode,
+                    value: currentValue,
+                    isEnabled: isEnabled,
+                    allowedValues: allowedValues
+                ))
+            }
+        }
+
+        return properties
     }
 
     /// Parsed property with code, value, and enabled state

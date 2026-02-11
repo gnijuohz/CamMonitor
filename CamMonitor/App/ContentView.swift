@@ -283,8 +283,10 @@ struct CameraControlOverlay: View {
     var body: some View {
         VStack {
             Spacer()
-            HStack {
-                Spacer()
+
+            VStack(spacing: 12) {
+                // Exposure settings row (swipeable)
+                CameraSettingsRow(wifiManager: wifiManager)
 
                 // Control buttons based on camera mode
                 HStack(spacing: 20) {
@@ -328,8 +330,6 @@ struct CameraControlOverlay: View {
                     RoundedRectangle(cornerRadius: 16)
                         .fill(Color.black.opacity(0.6))
                 )
-
-                Spacer()
             }
             .padding(.bottom, 100)
         }
