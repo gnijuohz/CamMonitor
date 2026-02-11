@@ -19,8 +19,36 @@ class SonyPtpCamera {
         set { client.onDisconnected = newValue }
     }
 
+    /// Called when camera mode changes (Photo <-> Movie)
+    var onModeChanged: ((CameraMode) -> Void)?
+
     init() {
         self.client = PtpIpClient()
+        setupEventHandler()
+    }
+
+    /// Set up handler for PTP events from the camera
+    private func setupEventHandler() {
+        client.onEvent = { [weak self] event in
+            guard let self = self else { return }
+
+            Log.ptp.debug("Event received: \(event.eventCode)")
+
+            // Check if this event might affect camera mode
+            if event.isPropertyChange {
+                Log.ptp.info("Property change event - checking mode")
+                Task {
+                    let newMode = await self.queryMode()
+                    if newMode != self.currentMode {
+                        Log.ptp.info("Mode changed: \(self.currentMode.rawValue) -> \(newMode.rawValue)")
+                        self.currentMode = newMode
+                        await MainActor.run {
+                            self.onModeChanged?(newMode)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Connection
@@ -43,9 +71,15 @@ class SonyPtpCamera {
 
         isAuthenticated = true
         Log.wifi.info("Sony: Fully connected and authenticated")
+
+        // Start event listener for property changes (mode dial, etc.)
+        client.startEventListener()
     }
 
     func disconnect() async {
+        // Stop event listener first
+        client.stopEventListener()
+
         if client.isConnected {
             do {
                 try await client.closeSession()

@@ -16,7 +16,10 @@ final class PtpIpClient {
     private let operationLock = AsyncLock()
 
     var onDisconnected: (() -> Void)?
-    var onEvent: ((PtpIpPacket) -> Void)?
+    var onEvent: ((PtpEvent) -> Void)?
+
+    private var eventListenerTask: Task<Void, Never>?
+    private var isListeningForEvents = false
 
     // MARK: - Connection
 
@@ -428,6 +431,81 @@ final class PtpIpClient {
     func closeSession() async throws {
         let _ = try await sendOperation(.closeSession)
         Log.ptp.debug("Session closed")
+    }
+
+    // MARK: - Event Listening
+
+    /// Start listening for events on the event connection
+    /// Call this after handshake completes to receive property change notifications
+    func startEventListener() {
+        guard eventConnection != nil, !isListeningForEvents else {
+            Log.ptp.debug("Event listener already running or no event connection")
+            return
+        }
+
+        isListeningForEvents = true
+        eventListenerTask = Task {
+            await listenForEvents()
+        }
+        Log.ptp.info("Event listener started")
+    }
+
+    /// Stop listening for events
+    func stopEventListener() {
+        eventListenerTask?.cancel()
+        eventListenerTask = nil
+        isListeningForEvents = false
+        Log.ptp.debug("Event listener stopped")
+    }
+
+    /// Main event listening loop - runs on background task
+    private func listenForEvents() async {
+        while !Task.isCancelled && isListeningForEvents {
+            do {
+                // Read event packet header (8 bytes)
+                let headerData = try await receiveEventData(length: 8)
+
+                // Parse packet length
+                let packetLength = UInt32(headerData[0]) | (UInt32(headerData[1]) << 8) |
+                                   (UInt32(headerData[2]) << 16) | (UInt32(headerData[3]) << 24)
+
+                // Read remaining packet data if any
+                var fullData = headerData
+                if packetLength > 8 {
+                    let remainingLength = Int(packetLength) - 8
+                    let payloadData = try await receiveEventData(length: remainingLength)
+                    fullData.append(payloadData)
+                }
+
+                // Parse the packet
+                guard let packet = PtpIpPacket.deserialize(from: fullData) else {
+                    Log.ptp.warning("Failed to parse event packet")
+                    continue
+                }
+
+                // Handle event packet type
+                if packet.packetType == .event {
+                    if let event = PtpEvent.parse(from: packet) {
+                        Log.ptp.debug("Received event: \(event.eventCode)")
+                        onEvent?(event)
+                    }
+                } else {
+                    Log.ptp.debug("Received non-event packet on event channel: \(packet.packetType)")
+                }
+
+            } catch {
+                if Task.isCancelled { break }
+
+                // Log the error but keep listening unless connection is closed
+                Log.ptp.warning("Event listener error: \(error.localizedDescription)")
+
+                // Brief delay before retry to avoid tight loop on persistent errors
+                try? await Task.sleep(nanoseconds: 100_000_000) // 100ms
+            }
+        }
+
+        isListeningForEvents = false
+        Log.ptp.debug("Event listener loop ended")
     }
 }
 

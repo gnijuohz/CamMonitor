@@ -56,6 +56,14 @@ class WiFiCameraManager: ObservableObject {
                 }
             }
 
+            sonyCamera.onModeChanged = { [weak self] newMode in
+                Task { @MainActor in
+                    guard let self = self else { return }
+                    Log.wifi.info("Mode changed to: \(newMode.rawValue)")
+                    self.cameraMode = newMode
+                }
+            }
+
             try await sonyCamera.connect(to: cameraIP)
 
             self.camera = sonyCamera

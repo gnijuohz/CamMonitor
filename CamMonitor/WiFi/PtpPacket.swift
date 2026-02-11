@@ -264,3 +264,114 @@ struct PtpOperationResponse {
         )
     }
 }
+
+// MARK: - PTP Event
+
+/// PTP Event codes
+enum PtpEventCode: UInt16, CustomStringConvertible {
+    // Standard PTP events
+    case undefined = 0x4000
+    case cancelTransaction = 0x4001
+    case objectAdded = 0x4002
+    case objectRemoved = 0x4003
+    case storeAdded = 0x4004
+    case storeRemoved = 0x4005
+    case devicePropChanged = 0x4006
+    case objectInfoChanged = 0x4007
+    case deviceInfoChanged = 0x4008
+    case requestObjectTransfer = 0x4009
+    case storeFull = 0x400A
+    case deviceReset = 0x400B
+    case storageInfoChanged = 0x400C
+    case captureComplete = 0x400D
+    case unreportedStatus = 0x400E
+
+    // Sony-specific SDIE events (per Camera Control PTP 3 spec)
+    case sonyObjectAdded = 0xC201           // SDIE_ObjectAdded - shot file ready to transfer
+    case sonyObjectRemoved = 0xC202         // SDIE_ObjectRemoved - shot file deleted
+    case sonyDevicePropChanged = 0xC203     // SDIE_DevicePropChanged - property value changed
+    case sonyDateTimeResult = 0xC205        // SDIE_DateTimeSettingResult
+    case sonyCapturedEvent = 0xC206         // SDIE_CapturedEvent
+    case sonyMediaProfileChanged = 0xC210   // SDIE_MediaProfileChanged
+    case sonyStreamStatusEvent = 0xC21F     // SDIE_StreamStatusEvent
+    case sonyAFStatus = 0xC223              // SDIE_AFStatus
+    case sonyMovieRecResult = 0xC224        // SDIE_MovieRecOperationResults
+
+    var description: String {
+        switch self {
+        case .undefined: return "Undefined"
+        case .cancelTransaction: return "CancelTransaction"
+        case .objectAdded: return "ObjectAdded"
+        case .objectRemoved: return "ObjectRemoved"
+        case .storeAdded: return "StoreAdded"
+        case .storeRemoved: return "StoreRemoved"
+        case .devicePropChanged: return "DevicePropChanged"
+        case .objectInfoChanged: return "ObjectInfoChanged"
+        case .deviceInfoChanged: return "DeviceInfoChanged"
+        case .requestObjectTransfer: return "RequestObjectTransfer"
+        case .storeFull: return "StoreFull"
+        case .deviceReset: return "DeviceReset"
+        case .storageInfoChanged: return "StorageInfoChanged"
+        case .captureComplete: return "CaptureComplete"
+        case .unreportedStatus: return "UnreportedStatus"
+        case .sonyObjectAdded: return "SDIE_ObjectAdded"
+        case .sonyObjectRemoved: return "SDIE_ObjectRemoved"
+        case .sonyDevicePropChanged: return "SDIE_DevicePropChanged"
+        case .sonyDateTimeResult: return "SDIE_DateTimeResult"
+        case .sonyCapturedEvent: return "SDIE_CapturedEvent"
+        case .sonyMediaProfileChanged: return "SDIE_MediaProfileChanged"
+        case .sonyStreamStatusEvent: return "SDIE_StreamStatusEvent"
+        case .sonyAFStatus: return "SDIE_AFStatus"
+        case .sonyMovieRecResult: return "SDIE_MovieRecResult"
+        }
+    }
+}
+
+/// PTP Event packet parsed from event channel
+struct PtpEvent {
+    let eventCode: PtpEventCode
+    let transactionID: UInt32
+    let parameters: [UInt32]
+
+    /// Parse event from PTP-IP event packet
+    /// Event packet payload format: EventCode(2) + TransactionID(4) + Params(up to 3×4)
+    static func parse(from packet: PtpIpPacket) -> PtpEvent? {
+        guard packet.packetType == .event,
+              packet.payload.count >= 6 else { return nil }
+
+        let data = packet.payload
+
+        // Event Code (2 bytes, little-endian)
+        let eventCodeRaw = UInt16(data[0]) | (UInt16(data[1]) << 8)
+
+        // Transaction ID (4 bytes, little-endian)
+        let transactionID = UInt32(data[2]) | (UInt32(data[3]) << 8) |
+                            (UInt32(data[4]) << 16) | (UInt32(data[5]) << 24)
+
+        // Parameters (up to 3, 4 bytes each)
+        var parameters: [UInt32] = []
+        var offset = 6
+        while offset + 4 <= data.count && parameters.count < 3 {
+            let param = UInt32(data[offset]) | (UInt32(data[offset + 1]) << 8) |
+                        (UInt32(data[offset + 2]) << 16) | (UInt32(data[offset + 3]) << 24)
+            parameters.append(param)
+            offset += 4
+        }
+
+        return PtpEvent(
+            eventCode: PtpEventCode(rawValue: eventCodeRaw) ?? .undefined,
+            transactionID: transactionID,
+            parameters: parameters
+        )
+    }
+
+    /// Check if this event indicates a property change that might affect mode
+    var isPropertyChange: Bool {
+        switch eventCode {
+        case .devicePropChanged, .sonyDevicePropChanged, .sonyMediaProfileChanged:
+            return true
+        default:
+            return false
+        }
+    }
+}
