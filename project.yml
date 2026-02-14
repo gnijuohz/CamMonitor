@@ -21,12 +21,15 @@ targets:
       - path: CamMonitor
         excludes:
           - "**/.DS_Store"
+    entitlements:
+      path: CamMonitor/CamMonitor.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cammonitor.app
         INFOPLIST_KEY_CFBundleDisplayName: CamMonitor
         SWIFT_VERSION: "5.9"
         METAL_LIBRARY_FILE_BASE: default
+        CODE_SIGN_ENTITLEMENTS: CamMonitor/CamMonitor.entitlements
     info:
       path: CamMonitor/Info.plist
       properties:

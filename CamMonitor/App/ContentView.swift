@@ -3,12 +3,23 @@ import SwiftUI
 struct ContentView: View {
     @StateObject private var cameraManager = CameraManager()
     @StateObject private var settings = AppSettings()
+    @ObservedObject var storeManager: StoreManager
 
     @State private var showToolbar = false
     @State private var showSettings = false
     @State private var toolbarHideTask: Task<Void, Never>?
 
     var body: some View {
+        Group {
+            if storeManager.hasFullAccess {
+                monitorView
+            } else {
+                PaywallView(storeManager: storeManager)
+            }
+        }
+    }
+
+    private var monitorView: some View {
         GeometryReader { geometry in
             ZStack {
                 // Video feed layer
@@ -28,6 +39,13 @@ struct ContentView: View {
                             .padding(.leading, 20)
                             .padding(.top, 20)
                         Spacer()
+
+                        // Trial badge
+                        if !storeManager.isPurchased && storeManager.isTrialActive {
+                            TrialBadgeView(daysRemaining: storeManager.trialDaysRemaining)
+                                .padding(.trailing, 20)
+                                .padding(.top, 20)
+                        }
                     }
                     Spacer()
                 }
@@ -67,7 +85,7 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $showSettings) {
-            SettingsView(settings: settings)
+            SettingsView(settings: settings, storeManager: storeManager)
         }
         .onAppear {
             cameraManager.startSession()
@@ -91,6 +109,23 @@ struct ContentView: View {
                 }
             }
         }
+    }
+}
+
+struct TrialBadgeView: View {
+    let daysRemaining: Int
+
+    var body: some View {
+        Text("\(daysRemaining)d left in trial")
+            .font(.caption)
+            .fontWeight(.medium)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(
+                Capsule()
+                    .fill(Color.orange.opacity(0.8))
+            )
+            .foregroundStyle(.white)
     }
 }
 
@@ -131,5 +166,5 @@ struct NoCameraView: View {
 }
 
 #Preview {
-    ContentView()
+    ContentView(storeManager: StoreManager())
 }

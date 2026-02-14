@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
+    @ObservedObject var storeManager: StoreManager
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -68,6 +69,28 @@ struct SettingsView: View {
                         Slider(value: $settings.guideOpacity, in: 0.1...1.0)
                     }
                 }
+
+                // Purchase Section
+                Section("CamMonitor Pro") {
+                    if storeManager.isPurchased {
+                        Label("Purchased", systemImage: "checkmark.seal.fill")
+                            .foregroundStyle(.green)
+                    } else if storeManager.isTrialActive {
+                        Label(
+                            "\(storeManager.trialDaysRemaining) days left in trial",
+                            systemImage: "clock"
+                        )
+                        .foregroundStyle(.orange)
+                    }
+
+                    if !storeManager.isPurchased {
+                        Button("Restore Purchases") {
+                            Task {
+                                await storeManager.restorePurchases()
+                            }
+                        }
+                    }
+                }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -84,5 +107,5 @@ struct SettingsView: View {
 }
 
 #Preview {
-    SettingsView(settings: AppSettings())
+    SettingsView(settings: AppSettings(), storeManager: StoreManager())
 }

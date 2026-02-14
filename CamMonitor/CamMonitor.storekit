@@ -1,0 +1,22 @@
+{
+  "identifier" : "F8A3B2C1-D4E5-6789-ABCD-EF0123456789",
+  "type" : "Configuration",
+  "version" : 3,
+  "products" : [
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : false,
+      "internalID" : "B2C3D4E5",
+      "localizations" : [
+        {
+          "description" : "Unlock all CamMonitor pro features forever",
+          "displayName" : "CamMonitor Pro",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.cammonitor.pro",
+      "referenceName" : "CamMonitor Pro (Lifetime)",
+      "type" : "NonConsumable"
+    }
+  ]
+}

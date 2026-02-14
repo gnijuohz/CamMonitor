@@ -21,6 +21,8 @@
 		F02FC487F786B636DA0E4828 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ECFEC3C7FCF56FECBF9AFBA4 /* Assets.xcassets */; };
 		FBEB5E9706B84F23AB1D4D51 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7E2DB6784918E749528DE14 /* AppSettings.swift */; };
 		FFE5680CD7DCE9142620BACB /* HistogramCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0690D27DDB8A46DEB3798A86 /* HistogramCalculator.swift */; };
+		A1B2C3D4E5F6078909876543 /* SubscriptionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6078901234567 /* SubscriptionManager.swift */; };
+		B2C3D4E5F607890987654321 /* PaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F607890123456789 /* PaywallView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -40,6 +42,10 @@
 		F094D0534AE48735F614B795 /* HistogramOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistogramOverlay.swift; sourceTree = "<group>"; };
 		F7E2DB6784918E749528DE14 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		F9538D71D37C014408D70D9D /* ToolbarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolbarView.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6078901234567 /* SubscriptionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionManager.swift; sourceTree = "<group>"; };
+		B2C3D4E5F607890123456789 /* PaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallView.swift; sourceTree = "<group>"; };
+		C3D4E5F6A7B8901234567890 /* CamMonitor.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = CamMonitor.storekit; sourceTree = "<group>"; };
+		D4E5F6A7B8C9012345678901 /* CamMonitor.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CamMonitor.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -47,6 +53,8 @@
 			isa = PBXGroup;
 			children = (
 				B47DFB19FF91348842EB5D1A /* Info.plist */,
+				D4E5F6A7B8C9012345678901 /* CamMonitor.entitlements */,
+				C3D4E5F6A7B8901234567890 /* CamMonitor.storekit */,
 				B7B132787EB5D27736861E0E /* App */,
 				9283BBA6F00D5419F6F5ECD4 /* Camera */,
 				F254729E10D7FF9403607119 /* Models */,
@@ -105,6 +113,7 @@
 				CC5AD51C39FCC198FEB5466B /* FramingGuideOverlay.swift */,
 				F094D0534AE48735F614B795 /* HistogramOverlay.swift */,
 				733623788AA0EBCDF8C18833 /* LoupeView.swift */,
+				B2C3D4E5F607890123456789 /* PaywallView.swift */,
 				2BBE7C6258745F941C49B48C /* SettingsView.swift */,
 				F9538D71D37C014408D70D9D /* ToolbarView.swift */,
 			);
@@ -125,6 +134,7 @@
 			isa = PBXGroup;
 			children = (
 				F7E2DB6784918E749528DE14 /* AppSettings.swift */,
+				A1B2C3D4E5F6078901234567 /* SubscriptionManager.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -206,6 +216,8 @@
 				37B3A4A08B06C091DA6BB846 /* SettingsView.swift in Sources */,
 				D27CAB9DFDB6C18C81D522D8 /* Shaders.metal in Sources */,
 				18F01552F5222421E2B9CDFC /* ToolbarView.swift in Sources */,
+				A1B2C3D4E5F6078909876543 /* SubscriptionManager.swift in Sources */,
+				B2C3D4E5F607890987654321 /* PaywallView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -216,6 +228,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = CamMonitor/CamMonitor.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				DEVELOPMENT_TEAM = S3GG6B9SBF;
 				INFOPLIST_FILE = CamMonitor/Info.plist;
@@ -236,6 +249,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = CamMonitor/CamMonitor.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				DEVELOPMENT_TEAM = S3GG6B9SBF;
 				INFOPLIST_FILE = CamMonitor/Info.plist;
