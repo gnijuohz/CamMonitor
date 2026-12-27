@@ -29,15 +29,15 @@ struct CameraSetting {
     /// Format a raw value for display based on property type
     static func formatValue(_ value: UInt32, forProperty code: UInt16) -> String {
         switch code {
-        case 0xD20D: // Shutter Speed
+        case 0xD20D, 0xD016, 0xD017: // Shutter Speed variants
             return formatShutterSpeed(value)
-        case 0xD20F: // Aperture
+        case 0x5007, 0xD20F: // F-Number / Aperture
             return formatAperture(value)
-        case 0xD211: // ISO
+        case 0xD023, 0xD21E, 0x500F: // ISO Sensitivity / Current Sensitivity / Standard PTP Exposure Index
             return formatISO(value)
         case 0x5005: // White Balance
             return formatWhiteBalance(value)
-        case 0x5010, 0xD200: // Exposure Compensation
+        case 0x5010: // Exposure Compensation
             return formatExposureComp(value)
         default:
             return "\(value)"
@@ -79,39 +79,62 @@ struct CameraSetting {
     }
 
     private static func formatISO(_ value: UInt32) -> String {
-        if value == 0 || value == 0xFFFFFF { return "AUTO" }
-        // Sony stores ISO directly or with flags
-        let iso = value & 0xFFFFFF
-        if iso > 0 && iso < 1000000 {
-            return "\(iso)"
+        // Sony 0xD023 ISO Current Sensitivity
+        // Value is stored directly: 0x190 = 400, 0x64 = 100, etc.
+        // Returns 0 when in Auto ISO mode
+        if value == 0 || value == 0xFFFFFFFF {
+            return "AUTO"
         }
-        return "AUTO"
+        return "\(value)"
     }
 
     private static func formatWhiteBalance(_ value: UInt32) -> String {
         switch value {
         case 0x0001: return "Manual"
-        case 0x0002: return "Auto"
+        case 0x0002: return "AWB"
         case 0x0004: return "Daylight"
         case 0x0005: return "Fluorescent"
         case 0x0006: return "Tungsten"
         case 0x0007: return "Flash"
         case 0x8001: return "Cloudy"
+        case 0x8002: return "AWB"       // Auto variant
+        case 0x8003: return "AWB"       // Auto variant (seen in logs)
         case 0x8010: return "Shade"
         case 0x8011: return "C.Temp"
         case 0x8012: return "Custom1"
         case 0x8013: return "Custom2"
         case 0x8014: return "Custom3"
-        default: return "AWB"
+        case 0x8030: return "Underwater"
+        default:
+            // Check if it's in the auto range (0x8000+)
+            if value >= 0x8000 && value <= 0x800F {
+                return "AWB"
+            }
+            return "WB\(value)"
         }
     }
 
     private static func formatExposureComp(_ value: UInt32) -> String {
-        // Signed value in milli-EV or similar encoding
-        // Sony often uses value / 1000 for EV steps
+        // Sony uses values centered around 5000 (5000 = 0 EV)
+        // Each 1000 = 1 EV, so 4700 = -0.3 EV, 5300 = +0.3 EV
+        // But also supports direct milli-EV format
+
         if value == 0 { return "±0" }
+
+        // Check if it's the 5000-centered format (values typically 3000-7000)
+        if value >= 2000 && value <= 8000 {
+            let ev = (Double(value) - 5000.0) / 1000.0
+            if abs(ev) < 0.01 { return "±0" }
+            if ev > 0 {
+                return String(format: "+%.1f", ev)
+            }
+            return String(format: "%.1f", ev)
+        }
+
+        // Otherwise treat as signed milli-EV
         let signed = Int32(bitPattern: value)
         let ev = Double(signed) / 1000.0
+        if abs(ev) < 0.01 { return "±0" }
         if ev > 0 {
             return String(format: "+%.1f", ev)
         }
@@ -510,8 +533,12 @@ class SonyPtpCamera {
     /// Property codes for exposure settings
     private enum ExposureProperty: UInt16 {
         case shutterSpeed = 0xD20D
-        case aperture = 0xD20F
-        case iso = 0xD211
+        case shutterSpeedValue = 0xD016      // Shutter Speed Value (Get/Set)
+        case shutterSpeedCurrent = 0xD017    // Shutter Speed Current Value (read-only)
+        case fNumber = 0x5007                // Standard PTP F-number (aperture)
+        case iso = 0xD023                    // Sony ISO Current Sensitivity (read-only)
+        case isoSetting = 0xD21E             // Sony ISO Sensitivity (Get/Set)
+        case isoStandard = 0x500F            // Standard PTP Exposure Index (ISO)
         case whiteBalance = 0x5005
         case exposureComp = 0x5010
     }
@@ -529,6 +556,7 @@ class SonyPtpCamera {
 
             // Extract each exposure setting
             if let prop = fullProperties.first(where: { $0.code == ExposureProperty.shutterSpeed.rawValue }) {
+                Log.ptp.info("Shutter(0xD20D): raw=\(prop.value) (0x\(String(format: "%08X", prop.value))), enums=\(prop.allowedValues.prefix(5))")
                 settings.shutterSpeed = CameraSetting(
                     code: prop.code,
                     current: prop.value,
@@ -537,25 +565,47 @@ class SonyPtpCamera {
                 )
             }
 
-            if let prop = fullProperties.first(where: { $0.code == ExposureProperty.aperture.rawValue }) {
+            // F-Number (0x5007) for aperture
+            if let prop = fullProperties.first(where: { $0.code == ExposureProperty.fNumber.rawValue }) {
+                Log.ptp.info("F-Number(0x5007): raw=\(prop.value) (0x\(String(format: "%08X", prop.value))), enabled=\(prop.isEnabled), enums=\(prop.allowedValues.prefix(5))")
                 settings.aperture = CameraSetting(
                     code: prop.code,
                     current: prop.value,
                     allowedValues: prop.allowedValues,
                     isEnabled: prop.isEnabled == 1
                 )
+            } else {
+                Log.ptp.info("F-Number(0x5007) not found in properties")
             }
 
-            if let prop = fullProperties.first(where: { $0.code == ExposureProperty.iso.rawValue }) {
+            // ISO: prefer 0xD21E (ISO Sensitivity Get/Set) over 0xD023 (Current Sensitivity read-only)
+            if let prop = fullProperties.first(where: { $0.code == ExposureProperty.isoSetting.rawValue }) {
+                Log.ptp.info("ISO(0xD21E): raw=\(prop.value) (0x\(String(format: "%08X", prop.value))), enabled=\(prop.isEnabled), enums=\(prop.allowedValues.prefix(5))")
                 settings.iso = CameraSetting(
                     code: prop.code,
                     current: prop.value,
                     allowedValues: prop.allowedValues,
                     isEnabled: prop.isEnabled == 1
                 )
+            } else if let prop = fullProperties.first(where: { $0.code == ExposureProperty.iso.rawValue }) {
+                // Fallback to read-only ISO Current Sensitivity
+                Log.ptp.info("ISO(0xD023): raw=\(prop.value) (0x\(String(format: "%08X", prop.value))), enabled=\(prop.isEnabled), enums=\(prop.allowedValues.prefix(5))")
+                settings.iso = CameraSetting(
+                    code: prop.code,
+                    current: prop.value,
+                    allowedValues: prop.allowedValues,
+                    isEnabled: prop.isEnabled == 1
+                )
+            } else {
+                // ISO property not found - log all exposure props for debugging
+                Log.ptp.info("ISO not found. All exposure props found:")
+                for prop in fullProperties {
+                    Log.ptp.info("  0x\(String(format: "%04X", prop.code)): raw=\(prop.value), enabled=\(prop.isEnabled), enums=\(prop.allowedValues.prefix(3))")
+                }
             }
 
             if let prop = fullProperties.first(where: { $0.code == ExposureProperty.whiteBalance.rawValue }) {
+                Log.ptp.info("WB(0x5005): raw=\(prop.value) (0x\(String(format: "%08X", prop.value))), enums=\(prop.allowedValues.prefix(5))")
                 settings.whiteBalance = CameraSetting(
                     code: prop.code,
                     current: prop.value,
@@ -565,6 +615,7 @@ class SonyPtpCamera {
             }
 
             if let prop = fullProperties.first(where: { $0.code == ExposureProperty.exposureComp.rawValue }) {
+                Log.ptp.info("EV(0x5010): raw=\(prop.value) (0x\(String(format: "%08X", prop.value))), enums=\(prop.allowedValues.prefix(5))")
                 settings.exposureComp = CameraSetting(
                     code: prop.code,
                     current: prop.value,
@@ -734,8 +785,12 @@ class SonyPtpCamera {
 
             // Only add exposure-related properties
             let isExposureProp = propCode == ExposureProperty.shutterSpeed.rawValue ||
-                                  propCode == ExposureProperty.aperture.rawValue ||
+                                  propCode == ExposureProperty.shutterSpeedValue.rawValue ||
+                                  propCode == ExposureProperty.shutterSpeedCurrent.rawValue ||
+                                  propCode == ExposureProperty.fNumber.rawValue ||
                                   propCode == ExposureProperty.iso.rawValue ||
+                                  propCode == ExposureProperty.isoSetting.rawValue ||
+                                  propCode == ExposureProperty.isoStandard.rawValue ||
                                   propCode == ExposureProperty.whiteBalance.rawValue ||
                                   propCode == ExposureProperty.exposureComp.rawValue
 
